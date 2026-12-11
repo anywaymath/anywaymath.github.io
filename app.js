@@ -195,6 +195,10 @@ function lessonsAll(r, until) {
   for (let d = from, i = 0; d <= until && i < 1200; d = shift(d, 1), i++) for (const l of lessonsOn(r, d)) { out.push({ d, ...l, n: N ? k % N + 1 : 0, N, cy: N ? Math.floor(k / N) : 0 }); k++; }
   return out;
 }
+const addMin = (hm, m) => { const [h, mi] = String(hm).split(':').map(Number), t = Math.min(23 * 60 + 59, (h || 0) * 60 + (mi || 0) + m); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+const hmMin = hm => { const [h, m] = String(hm).split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+const durOf = r => +r.dur || (r.courses?.[0] ? hmMin(r.courses[0].e) - hmMin(r.courses[0].s) : r.sched?.[0] ? hmMin(r.sched[0].e) - hmMin(r.sched[0].s) : 0) || 90;
+const durTxt = m => `${m >= 60 ? Math.floor(m / 60) + '시간' : ''}${m % 60 ? (m >= 60 ? ' ' : '') + (m % 60) + '분' : ''}`;
 const isPast = l => l.d < today() || (l.d === today() && l.e <= nowHM());
 const nthTxt = l => l.N ? ` · ${l.n}/${l.N}회차` : '';
 function nextLessons(r, n) { return lessonsAll(r, shift(today(), 70)).filter(l => !isPast(l)).slice(0, n); }
@@ -444,17 +448,18 @@ function classHTML() {
   <h2>학생별 수업 시간</h2><p class="note">학생·학부모 화면의 수업 탭에 다음 수업과 수업한 날이 보여요. 수정은 선생님만 할 수 있어요.</p><ul class="adm">${byName().map(r => { const rid = esc(r.id);
     const slots = (r.sched || []).map((x, i) => ({ ...x, i })).sort((a, b) => (a.d + 6) % 7 - (b.d + 6) % 7 || String(a.s).localeCompare(String(b.s)));
     const exs = [...(r.off || []).map(d => ({ d, off: true })), ...(r.extra || []).map((x, i) => ({ d: x.date, s: x.s, e: x.e, i }))].filter(x => x.d >= today()).sort((a, b) => a.d.localeCompare(b.d));
-    const N = cycN(r);
+    const N = cycN(r), D = durOf(r), dopts = [...new Set([30, 40, 50, 60, 80, 90, 100, 120, 150, 180, 240, D])].sort((a, b) => a - b);
     return `<li data-rid="${rid}"><div class="ah"><b>${esc(r.name)}</b></div>
+    <div class="addrow"><label class="il">수업 길이<select data-cf="dur" aria-label="수업 길이">${dopts.map(m => `<option value="${m}"${m === D ? ' selected' : ''}>${durTxt(m)}</option>`).join('')}</select></label><span class="note" style="margin:0">시작 시간을 넣으면 끝나는 시간이 자동으로 맞춰져요</span></div>
     <div class="addrow"><label class="il">회차 N<input type="number" data-cf="cyn" min="1" max="60" inputmode="numeric" value="${N || ''}" placeholder="안 셈" style="width:5em"></label><label class="il">1회차 날짜<input type="date" data-cf="cys" value="${esc(r.cyc?.start || '')}"></label><button class="mini" data-act="cysave" data-id="${rid}">회차 저장</button></div>
     <p class="note" style="margin:4px 0 0">수업할 때마다 1/N, 2/N … N/N 다음은 다시 1/N이에요. 1회차 날짜는 지금 묶음의 첫 수업 날짜를 넣어요.</p>
     ${cycleHTML(r)}
     <div class="note" style="margin-top:8px">정규 수업</div><div class="slots">${slots.map(x => `<span class="slot">매주 ${DOW[x.d]} ${esc(x.s)}~${esc(x.e)}<button data-act="cdel" data-id="${rid}" data-i="${x.i}" aria-label="수업 삭제">×</button></span>`).join('')}${(r.courses || []).map((c, i) => { const lb = courseLabel(c, r); return `<span class="slot ${lb.endsWith('끝남') ? 'done' : ''}">${lb}<button data-act="ccdel" data-id="${rid}" data-i="${i}" aria-label="수업 삭제">×</button></span>`; }).join('') || (slots.length ? '' : '<span class="note" style="margin:0">아직 없어요</span>')}</div>
     <div class="addrow"><span class="il">요일</span><span class="dtgs">${dbtn}</span></div>
-    <div class="addrow"><label class="il">시작일<input type="date" data-cf="cs" value="${today()}"></label><input type="time" data-cf="s" value="16:00" aria-label="시작 시간"><span>~</span><input type="time" data-cf="e" value="17:30" aria-label="끝 시간"><button class="mini pri" data-act="cadd" data-id="${rid}">수업 추가</button></div>
+    <div class="addrow"><label class="il">시작일<input type="date" data-cf="cs" value="${today()}"></label><input type="time" data-cf="s" value="16:00" aria-label="시작 시간"><span>~</span><input type="time" data-cf="e" value="${addMin('16:00', D)}" aria-label="끝 시간"><button class="mini pri" data-act="cadd" data-id="${rid}">수업 추가</button></div>
     <p class="note" style="margin:4px 0 0">요일을 여러 개 고를 수 있어요. 휴강한 날은 회차에서 빠지고, 보강은 한 회로 세요.</p>
     <div class="note" style="margin-top:12px">날짜별 변경 (휴강·보강)</div><div class="slots">${exs.map(x => x.off ? `<span class="slot off">${md(x.d)} 휴강<button data-act="xoff" data-id="${rid}" data-d="${esc(x.d)}" aria-label="휴강 취소">×</button></span>` : `<span class="slot ex">${md(x.d)} ${esc(x.s)}~${esc(x.e)} 보강<button data-act="xdel" data-id="${rid}" data-i="${x.i}" aria-label="보강 취소">×</button></span>`).join('') || '<span class="note" style="margin:0">없어요</span>'}</div>
-    <div class="addrow"><input type="date" data-cf="xd" value="${today()}" aria-label="날짜"><select data-cf="xk" aria-label="종류"><option value="off">휴강</option><option value="ex">보강</option></select><input type="time" data-cf="xs" value="16:00" aria-label="보강 시작"><span>~</span><input type="time" data-cf="xe" value="17:30" aria-label="보강 끝"><button class="mini" data-act="xadd" data-id="${rid}">추가</button></div></li>`; }).join('')}</ul>`;
+    <div class="addrow"><input type="date" data-cf="xd" value="${today()}" aria-label="날짜"><select data-cf="xk" aria-label="종류"><option value="off">휴강</option><option value="ex">보강</option></select><input type="time" data-cf="xs" value="16:00" aria-label="보강 시작"><span>~</span><input type="time" data-cf="xe" value="${addMin('16:00', D)}" aria-label="보강 끝"><button class="mini" data-act="xadd" data-id="${rid}">추가</button></div></li>`; }).join('')}</ul>`;
 }
 function overviewHTML() {
   if (!S.roster.length) return '<p class="empty">먼저 [학생·학부모] 탭에서 학생을 추가해 주세요.</p>';
@@ -753,7 +758,12 @@ document.addEventListener('click', async e => {
   }
 });
 function updLeft() { const qz = S.quizzes.find(q => q.id === S.quiz), el = $('#qleft'); if (!qz || !el) return; const A = S.qans[qz.id] || []; const left = qz.qs.filter((_, i) => A[i] == null || A[i] === '').length; el.textContent = `${left ? `아직 안 푼 문제 ${left}개` : '모두 풀었어요.'} 제출하면 고칠 수 없어요.`; }
-document.addEventListener('input', e => { const i = e.target.dataset?.qi; if (i != null && S.quiz) { (S.qans[S.quiz] || (S.qans[S.quiz] = []))[+i] = e.target.value; updLeft(); } });
+function fillEnd(li, which) {
+  const r = S.roster.find(x => x.id === li?.dataset.rid); if (!r) return; const D = +li.querySelector('[data-cf=dur]')?.value || durOf(r);
+  for (const [a, b] of which) { const st = li.querySelector(`[data-cf=${a}]`), en = li.querySelector(`[data-cf=${b}]`); if (st?.value && en) en.value = addMin(st.value, D); }
+}
+document.addEventListener('input', e => {
+  const cf = e.target.dataset?.cf; if (cf === 's' || cf === 'xs') { fillEnd(e.target.closest('li[data-rid]'), cf === 's' ? [['s', 'e']] : [['xs', 'xe']]); return; } const i = e.target.dataset?.qi; if (i != null && S.quiz) { (S.qans[S.quiz] || (S.qans[S.quiz] = []))[+i] = e.target.value; updLeft(); } });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('#viewer')) closeViewer();
   if (e.target.id === 'edv' && e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-act="esave"]')?.click(); }
@@ -761,6 +771,8 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.dataset?.ph) { upPhotos(e.target); return; }
+  if (e.target.dataset?.cf === 's' || e.target.dataset?.cf === 'xs') fillEnd(e.target.closest('li[data-rid]'), e.target.dataset.cf === 's' ? [['s', 'e']] : [['xs', 'xe']]);
+  if (e.target.dataset?.cf === 'dur') { const li = e.target.closest('li[data-rid]'); fillEnd(li, [['s', 'e'], ['xs', 'xe']]); if (li) save(() => updateDoc(doc(db, 'roster', li.dataset.rid), { dur: +e.target.value })); }
   if (e.target.id === 'pvsel') { S.prev = e.target.value; adminRefresh(); }
   if (e.target.id === 'fd' && e.target.value) { S.day = e.target.value; S.editing = null; adminRefresh(); }
   if (e.target.dataset?.qf === 'type') { syncDraft(); $('#qb').innerHTML = qBuilderHTML(); }
