@@ -160,15 +160,18 @@ function quizTakeHTML(qz) {
     `<div class="row" style="margin-top:20px"><button class="pri" data-act="qsubmit" data-id="${esc(qz.id)}" style="flex:1">제출</button></div><p class="note" id="qleft">${left ? `아직 안 푼 문제 ${left}개` : '모두 풀었어요.'} 제출하면 고칠 수 없어요.</p></div>`;
 }
 function quizListHTML(rid, mode) {
-  const list = quizzesFor(rid); if (!list.length) return '';
-  const todo = list.filter(q => !subOf(q.id, rid)), done = list.filter(q => subOf(q.id, rid));
+  const td = today(), all = quizzesFor(rid).filter(q => q.date <= td);
+  const dayL = all.filter(q => q.date === S.day), late = all.filter(q => q.date < td && q.date !== S.day && !subOf(q.id, rid));
+  if (!dayL.length && !late.length) return '';
+  const todo = dayL.filter(q => !subOf(q.id, rid)), done = dayL.filter(q => subOf(q.id, rid));
   done.forEach(q => loadKey(q.id));
   const row = (q, sub) => { const key = keyOf(q.id);
     return `<li><div class="qrow"><b>${esc(q.title)}</b><span class="meta" style="margin:0">${md(q.date)} · ${q.qs.length}문제</span><span class="sp">${sub
       ? `<b>${key ? `${scoreOf(q, key, sub)}/${q.qs.length}점` : ''}</b>${mode !== 'view' ? `<button class="mini" data-act="qopen" data-id="${esc(q.id)}" ${mode === 'preview' ? 'disabled' : ''}>결과 보기</button>` : ''}`
       : mode === 'student' ? `<button class="mini pri" data-act="qopen" data-id="${esc(q.id)}">풀기</button>` : '<span class="lt">아직 안 풀었어요</span>'}</span></div>
       ${sub && mode === 'view' ? `<details><summary>문항별 결과</summary>${quizResultHTML(q, sub, key)}</details>` : ''}</li>`; };
-  return `<h2>퀴즈${todo.length && mode !== 'view' ? ` · 풀 퀴즈 ${todo.length}개` : ''}</h2><ul class="adm">${todo.map(q => row(q, null)).join('')}${done.map(q => row(q, subOf(q.id, rid))).join('')}</ul>`;
+  return (dayL.length ? `<h2>${S.day === td ? '오늘' : md(S.day)} 퀴즈</h2><ul class="adm">${todo.map(q => row(q, null)).join('')}${done.map(q => row(q, subOf(q.id, rid))).join('')}</ul>` : '') +
+    (late.length ? `<h2>밀린 퀴즈 ${late.length}개</h2><ul class="adm">${late.map(q => row(q, null)).join('')}</ul>` : '');
 }
 
 /* ---------- 숙제 그림 ---------- */
@@ -200,7 +203,7 @@ function studentHTML(rid, mode) {
   }
   const r = S.roster.find(x => x.id === rid), done = doneOf(rid), notes = notesOf(rid), list = hwFor(rid, S.day);
   const k = list.filter(h => done[h.id]).length, late = lateFor(rid, done);
-  const qtodo = quizzesFor(rid).filter(q => !subOf(q.id, rid)).length;
+  const qtodo = quizzesFor(rid).filter(q => q.date <= today() && !subOf(q.id, rid)).length;
   const when = S.day === today() ? '오늘' : md(S.day);
   return `<section class="hero"><div class="ring">${ring(list.length ? k / list.length : 0)}<div class="rn"><b>${k}/${list.length}</b><small>완료</small></div></div>
   <div><h1>${esc(r?.name || '학생')}의 ${when} 수학 숙제</h1><p class="lead">${list.length ? (k === list.length ? '다 끝냈어요. 잘했어요!' : `남은 숙제 ${list.length - k}개`) : '이 날은 숙제가 없어요.'}${late.length ? ` · 밀린 숙제 ${late.length}개` : ''}${qtodo ? ` · 풀 퀴즈 ${qtodo}개` : ''}</p></div></section>
