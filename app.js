@@ -107,6 +107,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .dtg[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
 .il{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
 .slot.done{opacity:.55}
+.tsel{display:inline-flex;align-items:center;gap:2px}
+.tsel select{width:auto;min-height:40px;padding:4px 6px;font-variant-numeric:tabular-nums}
 .lds{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .ld{border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .ld summary{list-style:none;cursor:pointer;padding:9px 12px;font-weight:700;font-size:15px;min-height:42px;display:flex;align-items:center;gap:6px;color:var(--ink);margin:0}
@@ -199,6 +201,13 @@ const addMin = (hm, m) => { const [h, mi] = String(hm).split(':').map(Number), t
 const hmMin = hm => { const [h, m] = String(hm).split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 const durOf = r => +r.dur || (r.courses?.[0] ? hmMin(r.courses[0].e) - hmMin(r.courses[0].s) : r.sched?.[0] ? hmMin(r.sched[0].e) - hmMin(r.sched[0].s) : 0) || 90;
 const durTxt = m => `${m >= 60 ? Math.floor(m / 60) + '시간' : ''}${m % 60 ? (m >= 60 ? ' ' : '') + (m % 60) + '분' : ''}`;
+const timeSel = (cf, hm) => { const [h, m] = String(hm).split(':').map(Number), mins = [...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), m || 0])].sort((a, b) => a - b), p2 = n => String(n).padStart(2, '0');
+  return `<span class="tsel"><input type="hidden" data-cf="${cf}" value="${p2(h || 0)}:${p2(m || 0)}"><select data-tf="${cf}" data-p="h" aria-label="시">${Array.from({ length: 24 }, (_, i) => `<option value="${p2(i)}"${i === h ? ' selected' : ''}>${p2(i)}</option>`).join('')}</select><b>:</b><select data-tf="${cf}" data-p="m" aria-label="분">${mins.map(i => `<option value="${p2(i)}"${i === (m || 0) ? ' selected' : ''}>${p2(i)}</option>`).join('')}</select></span>`; };
+function setTime(li, cf, hm) {
+  const hid = li.querySelector(`input[data-cf=${cf}]`); if (!hid) return; hid.value = hm; const [h, m] = hm.split(':');
+  const hs = li.querySelector(`select[data-tf=${cf}][data-p=h]`), ms = li.querySelector(`select[data-tf=${cf}][data-p=m]`);
+  if (hs) hs.value = h; if (ms) { if (![...ms.options].some(o => o.value === m)) ms.add(new Option(m, m)); ms.value = m; }
+}
 const isPast = l => l.d < today() || (l.d === today() && l.e <= nowHM());
 const nthTxt = l => l.N ? ` · ${l.n}/${l.N}회차` : '';
 function nextLessons(r, n) { return lessonsAll(r, shift(today(), 70)).filter(l => !isPast(l)).slice(0, n); }
@@ -213,9 +222,9 @@ function cycleHTML(r) {
   return `<p class="cyc">이번 회차 <b>${now.length}/${N}</b> 끝${nx ? ` · 다음 수업 ${nx.n}/${N}회차` : ''}</p>${now.length ? `<div class="lds">${now.map(lchip).join('')}</div>` : ''}
   ${groups.length ? `<details style="margin-top:12px"><summary>지난 회차 보기 (${prev.length}번)</summary>${groups.map((g, i) => g ? `<p class="note" style="margin:10px 0 0">${md(g[0].d)} ~ ${md(g[g.length - 1].d)}</p><div class="lds">${g.map(lchip).join('')}</div>` : '').reverse().join('')}</details>` : ''}`;
 }
-function classTabHTML(rid) {
+function classTabHTML(rid, mode) {
   const r = S.roster.find(x => x.id === rid); if (!r) return '';
-  const nx = nextLessons(r, 3), offs = (r.off || []).filter(d => d >= today()).sort().slice(0, 3);
+  const nx = nextLessons(r, mode === 'view' ? 1 : 3), offs = (r.off || []).filter(d => d >= today()).sort().slice(0, 3);
   const fmt = l => `${md(l.d)} ${esc(l.s)}~${esc(l.e)}${l.extra ? ' (보강)' : ''}${nthTxt(l)}`;
   if (!nx.length && !(r.sched || []).length && !(r.courses || []).length) return '<p class="empty">아직 수업 일정이 없어요. 선생님이 곧 넣어 주실 거예요.</p>';
   return `<section class="sched"><span class="sl">다음 수업${nx[0] && nx[0].d === today() ? ' · 오늘' : ''}</span><b>${nx[0] ? fmt(nx[0]) : '예정된 수업이 없어요'}</b>${nx.length > 1 ? `<p>그다음: ${nx.slice(1).map(fmt).join(' · ')}</p>` : ''}<p class="sw">${weeklyTxt(r) || '-'}${offs.length ? ` · 휴강 ${offs.map(md).join(', ')}` : ''}</p></section>
@@ -361,7 +370,7 @@ function studentHTML(rid, mode) {
   const qLeft = quizzesFor(rid).filter(q => q.date <= today() && !subOf(q.id, rid)).length, wLeft = wnCount(rid);
   const todayCl = r && lessonsOn(r, today()).some(l => l.e > nowHM()) ? '오늘' : 0;
   const tabs = [['hw', '숙제', hwLeft], ['qz', '퀴즈', qLeft], ['wn', '오답노트', wLeft], ['cl', '수업', todayCl]];
-  const body = S.stab === 'qz' ? quizTabHTML(rid, mode) : S.stab === 'wn' ? wnTabHTML(rid, mode) : S.stab === 'cl' ? classTabHTML(rid) : mode === 'view' ? parentHwHTML(rid) : hwTabHTML(rid, mode);
+  const body = S.stab === 'qz' ? quizTabHTML(rid, mode) : S.stab === 'wn' ? wnTabHTML(rid, mode) : S.stab === 'cl' ? classTabHTML(rid, mode) : mode === 'view' ? parentHwHTML(rid) : hwTabHTML(rid, mode);
   return `<nav class="tabs stabs" role="tablist">${tabs.map(([k, t, n]) => `<button role="tab" data-stab="${k}" aria-selected="${S.stab === k}">${t}${n ? `<span class="bd">${n}</span>` : ''}</button>`).join('')}</nav>` + body;
 }
 const parentHTML = rid => studentHTML(rid, 'view');
@@ -456,10 +465,10 @@ function classHTML() {
     ${cycleHTML(r)}
     <div class="note" style="margin-top:8px">정규 수업</div><div class="slots">${slots.map(x => `<span class="slot">매주 ${DOW[x.d]} ${esc(x.s)}~${esc(x.e)}<button data-act="cdel" data-id="${rid}" data-i="${x.i}" aria-label="수업 삭제">×</button></span>`).join('')}${(r.courses || []).map((c, i) => { const lb = courseLabel(c, r); return `<span class="slot ${lb.endsWith('끝남') ? 'done' : ''}">${lb}<button data-act="ccdel" data-id="${rid}" data-i="${i}" aria-label="수업 삭제">×</button></span>`; }).join('') || (slots.length ? '' : '<span class="note" style="margin:0">아직 없어요</span>')}</div>
     <div class="addrow"><span class="il">요일</span><span class="dtgs">${dbtn}</span></div>
-    <div class="addrow"><label class="il">시작일<input type="date" data-cf="cs" value="${today()}"></label><input type="time" data-cf="s" value="16:00" aria-label="시작 시간"><span>~</span><input type="time" data-cf="e" value="${addMin('16:00', D)}" aria-label="끝 시간"><button class="mini pri" data-act="cadd" data-id="${rid}">수업 추가</button></div>
+    <div class="addrow"><label class="il">시작일<input type="date" data-cf="cs" value="${today()}"></label>${timeSel('s', '16:00')}<span>~</span>${timeSel('e', addMin('16:00', D))}<button class="mini pri" data-act="cadd" data-id="${rid}">수업 추가</button></div>
     <p class="note" style="margin:4px 0 0">요일을 여러 개 고를 수 있어요. 휴강한 날은 회차에서 빠지고, 보강은 한 회로 세요.</p>
     <div class="note" style="margin-top:12px">날짜별 변경 (휴강·보강)</div><div class="slots">${exs.map(x => x.off ? `<span class="slot off">${md(x.d)} 휴강<button data-act="xoff" data-id="${rid}" data-d="${esc(x.d)}" aria-label="휴강 취소">×</button></span>` : `<span class="slot ex">${md(x.d)} ${esc(x.s)}~${esc(x.e)} 보강<button data-act="xdel" data-id="${rid}" data-i="${x.i}" aria-label="보강 취소">×</button></span>`).join('') || '<span class="note" style="margin:0">없어요</span>'}</div>
-    <div class="addrow"><input type="date" data-cf="xd" value="${today()}" aria-label="날짜"><select data-cf="xk" aria-label="종류"><option value="off">휴강</option><option value="ex">보강</option></select><input type="time" data-cf="xs" value="16:00" aria-label="보강 시작"><span>~</span><input type="time" data-cf="xe" value="${addMin('16:00', D)}" aria-label="보강 끝"><button class="mini" data-act="xadd" data-id="${rid}">추가</button></div></li>`; }).join('')}</ul>`;
+    <div class="addrow"><input type="date" data-cf="xd" value="${today()}" aria-label="날짜"><select data-cf="xk" aria-label="종류"><option value="off">휴강</option><option value="ex">보강</option></select>${timeSel('xs', '16:00')}<span>~</span>${timeSel('xe', addMin('16:00', D))}<button class="mini" data-act="xadd" data-id="${rid}">추가</button></div></li>`; }).join('')}</ul>`;
 }
 function overviewHTML() {
   if (!S.roster.length) return '<p class="empty">먼저 [학생·학부모] 탭에서 학생을 추가해 주세요.</p>';
@@ -760,7 +769,7 @@ document.addEventListener('click', async e => {
 function updLeft() { const qz = S.quizzes.find(q => q.id === S.quiz), el = $('#qleft'); if (!qz || !el) return; const A = S.qans[qz.id] || []; const left = qz.qs.filter((_, i) => A[i] == null || A[i] === '').length; el.textContent = `${left ? `아직 안 푼 문제 ${left}개` : '모두 풀었어요.'} 제출하면 고칠 수 없어요.`; }
 function fillEnd(li, which) {
   const r = S.roster.find(x => x.id === li?.dataset.rid); if (!r) return; const D = +li.querySelector('[data-cf=dur]')?.value || durOf(r);
-  for (const [a, b] of which) { const st = li.querySelector(`[data-cf=${a}]`), en = li.querySelector(`[data-cf=${b}]`); if (st?.value && en) en.value = addMin(st.value, D); }
+  for (const [a, b] of which) { const st = li.querySelector(`[data-cf=${a}]`), en = li.querySelector(`[data-cf=${b}]`); if (st?.value && en) setTime(li, b, addMin(st.value, D)); }
 }
 document.addEventListener('input', e => {
   const cf = e.target.dataset?.cf; if (cf === 's' || cf === 'xs') { fillEnd(e.target.closest('li[data-rid]'), cf === 's' ? [['s', 'e']] : [['xs', 'xe']]); return; } const i = e.target.dataset?.qi; if (i != null && S.quiz) { (S.qans[S.quiz] || (S.qans[S.quiz] = []))[+i] = e.target.value; updLeft(); } });
@@ -771,6 +780,9 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.dataset?.ph) { upPhotos(e.target); return; }
+  if (e.target.dataset?.tf) { const li = e.target.closest('li[data-rid]'), cf = e.target.dataset.tf; if (!li) return;
+    const h = li.querySelector(`select[data-tf=${cf}][data-p=h]`).value, m = li.querySelector(`select[data-tf=${cf}][data-p=m]`).value;
+    setTime(li, cf, `${h}:${m}`); if (cf === 's') fillEnd(li, [['s', 'e']]); if (cf === 'xs') fillEnd(li, [['xs', 'xe']]); return; }
   if (e.target.dataset?.cf === 's' || e.target.dataset?.cf === 'xs') fillEnd(e.target.closest('li[data-rid]'), e.target.dataset.cf === 's' ? [['s', 'e']] : [['xs', 'xe']]);
   if (e.target.dataset?.cf === 'dur') { const li = e.target.closest('li[data-rid]'); fillEnd(li, [['s', 'e'], ['xs', 'xe']]); if (li) save(() => updateDoc(doc(db, 'roster', li.dataset.rid), { dur: +e.target.value })); }
   if (e.target.id === 'pvsel') { S.prev = e.target.value; adminRefresh(); }
