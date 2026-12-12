@@ -108,6 +108,17 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .il{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
 .slot.done{opacity:.55}
 .tsel{display:inline-flex;align-items:center;gap:2px}
+.bimg{display:block;max-width:100%;max-height:420px;border-radius:8px;border:1px solid var(--line);background:#fff;margin:8px 0}
+.bthumb{width:72px;height:72px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#fff;flex:none}
+.bl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;margin-top:8px;font-size:15px;color:var(--ink)}
+.bl input{min-height:44px}
+.bres{margin:8px 0 0;font-size:15px;line-height:1.8}
+.rng{display:grid;gap:2px;margin-top:6px}
+.rg{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;padding:4px 0;border-top:1px dashed var(--line)}
+.ck{display:inline-flex !important;gap:6px;align-items:center;color:var(--ink) !important;font-size:14px;font-weight:400;min-height:38px}
+.ck input{width:20px;height:20px;min-height:0;margin:0}
+.bkit{display:flex;gap:12px;align-items:flex-start}
+.bkit .bb{flex:1}
 .tsel select{width:auto;min-height:40px;padding:4px 6px;font-variant-numeric:tabular-nums}
 .lds{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .ld{border:1px solid var(--line);border-radius:12px;background:var(--card)}
@@ -146,7 +157,7 @@ const db = getFirestore(fb);
 /* ---------- 상태 ---------- */
 const newQ = () => ({ type: 'mc', t: '', opts: ['', '', '', '', ''], ans: '', key: '' });
 const S = { user: null, profile: null, view: null, tab: 'ov', prev: '', pick: 'student', day: today(), sel: new Set(), qsel: new Set(), editing: null, replying: null, noteOpen: null,
-  hw: [], roster: [], people: {}, subs: [], quizzes: [], qsubs: [], keys: {}, quiz: null, qans: {}, qdraft: [newQ()], pics: {}, ovEnd: today(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, unsub: [] };
+  hw: [], roster: [], people: {}, subs: [], quizzes: [], qsubs: [], keys: {}, quiz: null, qans: {}, qdraft: [newQ()], pics: {}, ovEnd: today(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', bdraft: { img: '', n: 1 }, unsub: [] };
 const stopAll = () => { S.unsub.forEach(f => f()); S.unsub = []; };
 const rows = snap => snap.docs.map(d => ({ ...d.data(), id: d.id }));
 const byName = () => [...S.roster].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
@@ -157,7 +168,7 @@ function photosOf(rid) { const o = {}; for (const s of S.subs) if (s.rid === rid
 const safeImg = d => typeof d === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d) ? d : '';
 async function loadPic(id) { if (S.pics[id] !== undefined) return; S.pics[id] = 'loading'; try { const s = await getDoc(doc(db, 'photos', id)); S.pics[id] = s.exists() ? safeImg(s.data().data) || 'gone' : 'gone'; } catch { S.pics[id] = 'gone'; } refresh(); }
 const thumbs = (list, canDel) => list?.length ? `<div class="phs">${list.map(p => { const d = S.pics[p.id]; if (d === undefined) loadPic(p.id); return `<button class="ph" data-act="phview" data-id="${esc(p.id)}" data-del="${canDel ? 1 : ''}" aria-label="사진 크게 보기">${d && d !== 'loading' && d !== 'gone' ? `<img src="${d}" alt="">` : d === 'gone' ? '삭제됨' : '…'}</button>`; }).join('')}</div>` : '';
-function shrink(file) { return new Promise((res, rej) => { const url = URL.createObjectURL(file), im = new Image(); im.onload = () => { URL.revokeObjectURL(url); let side = 1280, q = 0.6, out = ''; for (let i = 0; i < 6; i++) { const k = Math.min(1, side / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', q); if (out.length < 600000) break; side *= 0.8; q = Math.max(0.4, q - 0.06); } res(out); }; im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); }; im.src = url; }); }
+function shrink(file, side0 = 1280, q0 = 0.6, cap = 600000) { return new Promise((res, rej) => { const url = URL.createObjectURL(file), im = new Image(); im.onload = () => { URL.revokeObjectURL(url); let side = side0, q = q0, out = ''; for (let i = 0; i < 6; i++) { const k = Math.min(1, side / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', q); if (out.length < cap) break; side *= 0.8; q = Math.max(0.4, q - 0.06); } res(out); }; im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); }; im.src = url; }); }
 function openViewer(pid, canDel) { const d = S.pics[pid]; if (!d || d === 'loading' || d === 'gone') return; closeViewer(); S.view2 = pid; const v = document.createElement('div'); v.className = 'viewer'; v.id = 'viewer'; v.innerHTML = `<div class="vb">${canDel ? '<button id="vdel">사진 삭제</button>' : ''}<button id="vclose">닫기</button></div><img src="${d}" alt="숙제 사진">`; document.body.append(v); }
 function closeViewer() { S.view2 = null; $('#viewer')?.remove(); }
 /* ---------- 수업 일정 ---------- */
@@ -233,8 +244,58 @@ function classTabHTML(rid, mode) {
 /* ---------- 오답노트 ---------- */
 function wnOf(rid) { const o = {}; for (const s of S.subs) if (s.rid === rid) for (const [k, v] of Object.entries(s.wn || {})) if (!o[k] || (v.at || 0) > (o[k].at || 0)) o[k] = v; return o; }
 function wnxOf(rid) { const m = {}; for (const s of S.subs) if (s.rid === rid) for (const x of s.wnx || []) if (!m[x.id] || (x.at || 0) > (m[x.id].at || 0)) m[x.id] = x; return Object.values(m).sort((a, b) => (b.at || 0) - (a.at || 0)); }
+/* ---------- 빈칸 문제 은행 ---------- */
+const CATS = { '미적분': ['극한', '연속', '미분', '적분'], '대수': ['지수', '로그함수', '삼각함수', '수열'], '확률과 통계': ['경우의 수', '확률', '통계'] };
+const qday = () => ymd(new Date(Date.now() - 9 * 3600e3));
+const bkey = q => q.cat + '/' + q.sub;
+const attOf = (rid, qid) => S.batt.find(a => a.id === rid + '_' + qid);
+const blankOk = (k, a) => String(k ?? '').split(',').some(x => norm(x) && norm(x) === norm(a));
+const bAllOk = (key, ans) => Array.isArray(key) && key.length > 0 && key.every((k, i) => blankOk(k, ans?.[i]));
+async function loadBKey(id) { if (S.bkeys[id] !== undefined) return; S.bkeys[id] = 'loading'; try { const x = await getDoc(doc(db, 'bankKeys', id)); S.bkeys[id] = x.exists() ? x.data().ans : 'none'; } catch { S.bkeys[id] = 'none'; } refresh(); }
+async function loadBImg(id) { if (S.bimg[id] !== undefined) return; S.bimg[id] = 'loading'; try { const x = await getDoc(doc(db, 'bankImg', id)); S.bimg[id] = x.exists() ? safeImg(x.data().data) || 'gone' : 'gone'; } catch { S.bimg[id] = 'gone'; } refresh(); }
+const bImgTag = (q, cls = 'bimg') => { if (!q.hasImg) return ''; const d = S.bimg[q.id]; if (d === undefined) loadBImg(q.id); return d && d !== 'loading' && d !== 'gone' ? `<img class="${cls}" src="${d}" alt="문제 그림">` : `<p class="note">${d === 'gone' ? '그림이 없어요' : '그림 불러오는 중…'}</p>`; };
+const bkeyOf = id => Array.isArray(S.bkeys[id]) ? S.bkeys[id] : null;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+async function ensureDaily() {
+  if (S.view !== 'student' || !S.profile || !S.ld.bank || !S.ld.batt || !S.ld.bdaily) return;
+  const rid = S.profile.rid, day = qday(), id = rid + '_' + day;
+  if (S.bdaily.some(d => d.id === id) || S.dailyBusy === id) return;
+  const range = new Set(S.roster[0]?.range || []), pool = S.bank.filter(q => range.has(bkey(q)));
+  if (!pool.length) return;
+  S.dailyBusy = id;
+  try {
+    for (const q of pool) if (attOf(rid, q.id) && !bkeyOf(q.id)) { delete S.bkeys[q.id]; await loadBKey(q.id); }
+    const pri = [], later = [];
+    for (const q of pool) { const h = attOf(rid, q.id)?.hist || [], last = h[h.length - 1];
+      if (!last) { pri.push(q); continue; }
+      if (!bAllOk(bkeyOf(q.id), last.ans)) pri.push(q); else if ((pd(day) - pd(last.day)) / 864e5 > 4) later.push(q); }
+    const pick = [...shuffle(pri), ...shuffle(later)].slice(0, 2).map(q => q.id);
+    if (pick.length) await setDoc(doc(db, 'bdaily', id), { rid, day, qids: pick, at: Date.now() });
+  } catch (e) { console.error(e); }
+}
+function bqHTML(q, rid, day, mode, i) {
+  const a = attOf(rid, q.id), done = (a?.hist || []).find(h => h.day === day), labels = q.labels || [''];
+  let body;
+  if (done) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
+    body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? '○ 다 맞았어요!' : '× 틀린 빈칸이 있어요'}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
+      return `${esc(l || `빈칸 ${j + 1}`)}: <b>${esc(done.ans?.[j] || '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(String(key[j]).split(',')[0])}</b>`) : ''}`; }).join('<br>')}</p>`; }
+  else if (mode === 'student') { const A = S.bans[q.id] || [];
+    body = labels.map((l, j) => `<label class="bl"><span>${esc(l || `빈칸 ${j + 1}`)}</span><input id="bq_${esc(q.id)}_${j}" data-bq="${esc(q.id)}" data-bi="${j}" value="${esc(A[j] || '')}" autocomplete="off" placeholder="답"></label>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}">제출</button></div>`; }
+  else body = '<p class="note">아직 안 풀었어요</p>';
+  return `<div class="qq"><h3>${i + 1}번 <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span></h3>${bImgTag(q)}${q.text ? `<p class="qt">${esc(q.text)}</p>` : ''}${body}</div>`;
+}
+function dailyHTML(rid, mode) {
+  const r = S.roster.find(x => x.id === rid); if (!(r?.range || []).length && mode !== 'view') return '';
+  const day = qday(), d = S.bdaily.find(x => x.id === rid + '_' + day);
+  if (!d) return (r?.range || []).length ? `<div class="panel"><h2 style="margin-top:0">오늘의 빈칸 퀴즈</h2><p class="note">${mode === 'student' ? '문제를 준비하고 있어요…' : '아직 오늘 문제를 열지 않았어요.'}</p></div>` : '';
+  const qs = (d.qids || []).map(id => S.bank.find(q => q.id === id)).filter(Boolean);
+  return `<div class="panel"><h2 style="margin-top:0">오늘의 빈칸 퀴즈</h2><p class="note" style="margin-top:0">매일 아침 9시에 새 문제가 나와요.</p>${qs.map((q, i) => bqHTML(q, rid, day, mode, i)).join('') || '<p class="note">문제가 지워졌어요.</p>'}</div>`;
+}
+const dailyLeft = rid => { const d = S.bdaily.find(x => x.id === rid + '_' + qday()); return d ? (d.qids || []).filter(id => S.bank.some(q => q.id === id) && !(attOf(rid, id)?.hist || []).some(h => h.day === qday())).length : 0; };
 function wrongItems(rid) {
   const out = [];
+  for (const a of S.batt.filter(x => x.rid === rid)) { const q = S.bank.find(b => b.id === a.qid), last = a.hist?.[a.hist.length - 1]; if (!q || !last) continue;
+    const key = bkeyOf(q.id); if (!key) { loadBKey(q.id); continue; } if (!bAllOk(key, last.ans)) out.push({ k: 'b:' + q.id, bank: true, q, last, key, at: last.at }); }
   for (const q of quizzesFor(rid)) { const s = subOf(q.id, rid); if (!s) continue; const key = keyOf(q.id); if (!key) { loadKey(q.id); continue; }
     q.qs.forEach((qq, i) => { if (!isRight(qq, key[i], s.ans?.[i])) out.push({ k: q.id + ':' + i, q, qq, i, a: s.ans?.[i], key: key[i], at: s.at }); }); }
   return out;
@@ -338,14 +399,16 @@ function parentHwHTML(rid) {
   ${dayNav()}${listOr(list, done, notes, 'view', false, '이 날은 숙제가 없어요.')}
   ${late.length ? `<h2>밀린 숙제</h2>${listOr(late, done, notes, 'view', true, '')}` : ''}`;
 }
-function quizTabHTML(rid, mode) { const q = quizListHTML(rid, mode); return dayNav() + (q || `<p class="empty">${S.day === today() ? '오늘' : md(S.day)}은 퀴즈가 없어요.</p>`); }
+function quizTabHTML(rid, mode) { const q = quizListHTML(rid, mode); return dailyHTML(rid, mode) + dayNav() + (q || `<p class="empty">${S.day === today() ? '오늘' : md(S.day)}은 퀴즈가 없어요.</p>`); }
 function wnTabHTML(rid, mode) {
   const wn = wnOf(rid), me = mode === 'student', ph = photosOf(rid);
-  const items = [...wrongItems(rid).map(w => ({ t: 'q', w, key: w.k, ok: !!wn[w.k]?.ok, memo: wn[w.k]?.memo || '', at: w.at })),
+  const items = [...wrongItems(rid).map(w => ({ t: w.bank ? 'b' : 'q', w, key: w.k, ok: !!wn[w.k]?.ok, memo: wn[w.k]?.memo || '', at: w.at })),
     ...wnxOf(rid).map(x => ({ t: 'x', x, key: 'x:' + x.id, ok: !!x.ok, memo: x.memo || '', at: x.at }))].sort((a, b) => (b.at || 0) - (a.at || 0));
   const left = items.filter(i => !i.ok).length, shown = S.wnAll ? items : items.filter(i => !i.ok);
   const card = it => { const editing = me && S.wnEdit === it.key, pics = it.t === 'x' ? ph['w_' + it.x.id] || [] : [];
-    const head = it.t === 'q'
+    const head = it.t === 'b'
+      ? `<span class="src">빈칸 퀴즈 · ${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(it.w.q.text)}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)}: 내 답 <b>${esc(it.w.last.ans?.[j] || '(안 씀)')}</b> · 정답 <b>${esc(String(it.w.key[j]).split(',')[0])}</b>`).join('<br>')}</p>`
+      : it.t === 'q'
       ? `<span class="src">퀴즈 · ${esc(it.w.q.title)} · ${md(it.w.q.date)} · ${it.w.i + 1}번</span>${it.w.qq.t ? `<p class="qt">${esc(it.w.qq.t)}</p>` : ''}<p style="margin:6px 0 0">내 답: <b>${esc(showAns(it.w.qq, it.w.a))}</b> · 정답: <b>${esc(it.w.qq.type === 'mc' ? showAns(it.w.qq, it.w.key) : String(it.w.key).split(',')[0])}</b></p>`
       : `<span class="src">직접 추가 · ${clock(it.x.at)}</span><p class="qt"><b>${esc(it.x.title)}</b></p>${thumbs(pics, me)}`;
     const memo = editing
@@ -367,7 +430,7 @@ function studentHTML(rid, mode) {
   }
   const r = S.roster.find(x => x.id === rid), done = doneOf(rid);
   const hwLeft = hwFor(rid, today()).filter(h => !done[h.id]).length + lateFor(rid, done).length;
-  const qLeft = quizzesFor(rid).filter(q => q.date <= today() && !subOf(q.id, rid)).length, wLeft = wnCount(rid);
+  const qLeft = quizzesFor(rid).filter(q => q.date <= today() && !subOf(q.id, rid)).length + dailyLeft(rid), wLeft = wnCount(rid);
   const todayCl = r && lessonsOn(r, today()).some(l => l.e > nowHM()) ? '오늘' : 0;
   const tabs = [['hw', '숙제', hwLeft], ['qz', '퀴즈', qLeft], ['wn', '오답노트', wLeft], ['cl', '수업', todayCl]];
   const body = S.stab === 'qz' ? quizTabHTML(rid, mode) : S.stab === 'wn' ? wnTabHTML(rid, mode) : S.stab === 'cl' ? classTabHTML(rid, mode) : mode === 'view' ? parentHwHTML(rid) : hwTabHTML(rid, mode);
@@ -416,12 +479,24 @@ function syncDraft() {
     else { const el = c.querySelector('[data-qf=key]'); if (el) q.key = el.value; } });
 }
 function adminFrame() {
-  app.innerHTML = `<nav class="tabs" role="tablist">${[['ov', '현황'], ['hw', '숙제 관리'], ['qz', '퀴즈'], ['cl', '수업'], ['st', '학생·학부모'], ['pv', '미리보기']].map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join('')}</nav><div id="tb"></div>`;
+  app.innerHTML = `<nav class="tabs" role="tablist">${[['ov', '현황'], ['hw', '숙제 관리'], ['qz', '퀴즈'], ['bk', '문제은행'], ['cl', '수업'], ['st', '학생·학부모'], ['pv', '미리보기']].map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join('')}</nav><div id="tb"></div>`;
   const tb = $('#tb');
   if (S.tab === 'ov') {
     tb.innerHTML = `<div id="ovbody"></div>`;
   } else if (S.tab === 'cl') {
     tb.innerHTML = `<div id="clbody"></div>`;
+  } else if (S.tab === 'bk') {
+    const cats = Object.keys(CATS), c0 = S.bdraft.cat || cats[0];
+    tb.innerHTML = `<form class="panel" id="bkf"><h2 style="margin-top:0">빈칸 문제 넣기</h2>
+    <div class="grid"><label>대분류<select id="bcat">${cats.map(c => `<option${c === c0 ? ' selected' : ''}>${c}</option>`).join('')}</select></label><label>소분류<select id="bsub">${CATS[c0].map(x => `<option${x === S.bdraft.sub ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
+    <label style="margin-top:12px">문제 그림 (수식을 쓴 이미지·교재 사진)<input type="file" id="bimgin" accept="image/*"></label><div id="bprev"></div>
+    <label style="margin-top:12px">문제 글 (선택)<textarea id="btext" rows="2" maxlength="600" placeholder="그림만으로 충분하면 비워도 돼요"></textarea></label>
+    <div id="bbl"></div><div class="row"><button type="button" class="mini" data-bact="add">+ 빈칸 추가</button></div>
+    <div class="row"><button class="pri" type="submit">문제 저장</button><span class="note" id="bmsg" role="status"></span></div></form>
+    <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 2문제가 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
+    <h2>오늘 빈칸 퀴즈 결과</h2><ul class="adm" id="bkres"></ul>
+    <h2>문제 목록</h2><div class="row" style="margin-top:0"><select id="bkfilter" style="width:auto"><option value="">전체</option>${cats.map(c => `<optgroup label="${c}"><option value="${c}">${c} 전체</option>${CATS[c].map(x => `<option value="${c}/${x}">${x}</option>`).join('')}</optgroup>`).join('')}</select></div><ul class="adm" id="bklist"></ul>`;
+    renderBlanks([{ l: '', a: '' }]);
   } else if (S.tab === 'hw') {
     tb.innerHTML = `<div id="inbox"></div><form class="panel" id="hwf"><h2 style="margin-top:0">수학 숙제 내기</h2>
     <div class="grid"><label>날짜<input id="fd" type="date" required value="${S.day}"></label></div>
@@ -446,6 +521,29 @@ function adminFrame() {
   }
 }
 function pendingNotes() { const pend = []; for (const r of S.roster) { const ns = notesOf(r.id); for (const [hid, n] of Object.entries(ns)) { const h = S.hw.find(x => x.id === hid); if (h && n.text && (!h.reply || (h.replyAt || 0) < (n.at || 0))) pend.push({ r, h, n }); } } return pend; }
+function renderBlanks(list) {
+  $('#bbl').innerHTML = list.map((b, j) => `<div class="addrow" data-bj="${j}"><span class="il">빈칸 ${j + 1}</span><input data-bf="l" value="${esc(b.l)}" maxlength="20" placeholder="이름 (선택) 예: (가)" style="width:9.5em"><input data-bf="a" value="${esc(b.a)}" maxlength="100" placeholder="정답 (여러 개 인정하면 쉼표)" style="flex:1 1 12em"><button type="button" class="mini" data-bact="del" data-j="${j}" aria-label="빈칸 삭제"${list.length < 2 ? ' disabled' : ''}>×</button></div>`).join('');
+}
+const readBlanks = () => [...document.querySelectorAll('#bbl [data-bj]')].map(r => ({ l: r.querySelector('[data-bf=l]').value, a: r.querySelector('[data-bf=a]').value }));
+function bankRefresh() {
+  const all = S.bank.slice().sort((a, b) => (b.at || 0) - (a.at || 0)), f = S.bkf;
+  const keep = { ...Object.fromEntries([...document.querySelectorAll('#bkrange details')].map(d => [d.dataset.rid, d.open])) };
+  $('#bkrange').innerHTML = S.roster.length ? byName().map(r => { const set = new Set(r.range || []), n = S.bank.filter(q => set.has(bkey(q))).length;
+    return `<li data-rid="${esc(r.id)}"><details${keep[r.id] ? ' open' : ''} data-rid="${esc(r.id)}"><summary style="margin:0;color:var(--ink)"><b>${esc(r.name)}</b> <span class="note" style="margin:0">${set.size ? `${set.size}개 단원 · 문제 ${n}개` : '범위 없음 (빈칸 퀴즈 안 나감)'}</span></summary><div class="rng">${Object.entries(CATS).map(([c, subs]) => { const on = subs.filter(x => set.has(c + '/' + x)).length;
+      return `<div class="rg"><label class="ck"><input type="checkbox" data-rc="${c}"${on === subs.length ? ' checked' : ''}${on && on < subs.length ? ' data-mixed="1"' : ''}><b>${c}</b></label>${subs.map(x => `<label class="ck"><input type="checkbox" data-rs="${c}/${x}"${set.has(c + '/' + x) ? ' checked' : ''}>${x}</label>`).join('')}</div>`; }).join('')}</div></details></li>`; }).join('') : '<p class="empty">먼저 학생을 추가해 주세요.</p>';
+  document.querySelectorAll('[data-mixed]').forEach(el => { el.indeterminate = true; });
+  const day = qday();
+  $('#bkres').innerHTML = S.roster.length ? byName().map(r => { const d = S.bdaily.find(x => x.id === r.id + '_' + day);
+    if (!d) return `<li><b>${esc(r.name)}</b> <span class="note" style="margin:0">${(r.range || []).length ? '아직 오늘 문제를 안 열었어요' : '범위 없음'}</span></li>`;
+    const res = (d.qids || []).map(id => { const q = S.bank.find(x => x.id === id), h = (attOf(r.id, id)?.hist || []).find(x => x.day === day); if (!q) return '삭제된 문제';
+      return `${esc(q.sub)} ${h ? (bAllOk(bkeyOf(id), h.ans) ? '<span class="mo">○</span>' : '<span class="mx">×</span>') : '<span class="note" style="margin:0">안 품</span>'}`; });
+    return `<li><b>${esc(r.name)}</b> · ${res.join(' · ')}</li>`; }).join('') : '';
+  const list = all.filter(q => !f || (f.includes('/') ? bkey(q) === f : q.cat === f));
+  $('#bklist').innerHTML = list.length ? list.map(q => { const key = bkeyOf(q.id) || [], tries = S.batt.flatMap(a => a.qid === q.id ? a.hist || [] : []), ok = tries.filter(h => bAllOk(key, h.ans)).length;
+    return `<li><div class="bkit">${q.hasImg ? bImgTag(q, 'bthumb') : ''}<div class="bb"><div class="ah"><span class="src">${esc(q.cat)} · ${esc(q.sub)}</span><span class="sp"><button class="mini danger" data-act="bdel" data-id="${esc(q.id)}">삭제</button></span></div>
+    ${q.text ? `<p class="qt" style="margin:4px 0">${esc(q.text)}</p>` : ''}<p class="meta">정답: ${(q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)} <b>${esc(key[j] ?? '')}</b>`).join(' · ')}</p>
+    <p class="meta">${tries.length ? `푼 횟수 ${tries.length}번 · 정답률 ${Math.round(ok / tries.length * 100)}%` : '아직 아무도 안 풀었어요'}</p></div></div></li>`; }).join('') : `<p class="empty">${S.bank.length ? '이 분류에는 문제가 없어요.' : '아직 넣은 문제가 없어요. 위에서 첫 문제를 넣어 보세요.'}</p>`;
+}
 function classHTML() {
   if (!S.roster.length) return '<p class="empty">먼저 [학생·학부모] 탭에서 학생을 추가해 주세요.</p>';
   const days = Array.from({ length: 7 }, (_, i) => shift(today(), i));
@@ -493,6 +591,7 @@ function adminRefresh() {
   for (const set of [S.sel, S.qsel]) for (const id of [...set]) if (!S.roster.find(r => r.id === id)) set.delete(id);
   if (S.tab === 'ov') { $('#ovbody').innerHTML = overviewHTML(); return; }
   if (S.tab === 'cl') { $('#clbody').innerHTML = classHTML(); return; }
+  if (S.tab === 'bk') { bankRefresh(); return; }
   if (S.tab === 'hw') {
     const pend = [];
     for (const r of S.roster) { const ns = notesOf(r.id); for (const [hid, n] of Object.entries(ns)) { const h = S.hw.find(x => x.id === hid); if (h && n.text && (!h.reply || (h.replyAt || 0) < (n.at || 0))) pend.push({ r, h, n }); } }
@@ -562,7 +661,8 @@ function refresh(force) {
     const ids = ['nt', 'wnv', 'wxt', 'wxm'], keep = ids.map(i => document.getElementById(i)?.value), act = document.activeElement?.id;
     app.innerHTML = studentHTML(S.profile.rid, 'student');
     ids.forEach((i, k) => { const el = document.getElementById(i); if (el && keep[k] != null) el.value = keep[k]; });
-    if (act && ids.includes(act)) document.getElementById(act)?.focus();
+    if (act) { const el = document.getElementById(act); if (el && el !== document.activeElement) { el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); } }
+    ensureDaily();
   }
   else if (S.view === 'parent') app.innerHTML = parentHTML(S.profile.rid);
 }
@@ -577,6 +677,10 @@ function startAdmin() {
   listen(collection(db, 'quizzes'), s => { S.quizzes = rows(s); refresh(); });
   listen(collection(db, 'quizKeys'), s => { for (const k of rows(s)) S.keys[k.id] = k.ans; refresh(); });
   listen(collection(db, 'quizSubs'), s => { S.qsubs = rows(s); refresh(); });
+  listen(collection(db, 'bank'), s => { S.bank = rows(s); refresh(); });
+  listen(collection(db, 'bankKeys'), s => { for (const k of rows(s)) S.bkeys[k.id] = k.ans; refresh(); });
+  listen(collection(db, 'battempts'), s => { S.batt = rows(s); refresh(); });
+  listen(query(collection(db, 'bdaily'), where('day', '>=', shift(today(), -14))), s => { S.bdaily = rows(s); refresh(); });
 }
 function startMember(p) {
   stopAll(); S.profile = p; S.day = today(); S.quiz = null; S.keys = {}; setView(p.role); msg('불러오는 중…');
@@ -588,6 +692,10 @@ function startMember(p) {
   listen(query(collection(db, 'subs'), where('rid', '==', p.rid)), s => { S.subs = rows(s); refresh(); });
   listen(collection(db, 'quizzes'), s => { S.quizzes = rows(s); refresh(); });
   listen(query(collection(db, 'quizSubs'), where('rid', '==', p.rid)), s => { S.qsubs = rows(s); refresh(); });
+  S.ld = {}; S.bkeys = {};
+  listen(collection(db, 'bank'), s => { S.bank = rows(s); S.ld.bank = true; refresh(); });
+  listen(query(collection(db, 'battempts'), where('rid', '==', p.rid)), s => { S.batt = rows(s); S.ld.batt = true; refresh(); });
+  listen(query(collection(db, 'bdaily'), where('rid', '==', p.rid)), s => { S.bdaily = rows(s); S.ld.bdaily = true; refresh(); });
 }
 async function loadProfile(u) {
   if (u.email && u.email.toLowerCase() === ADMIN) return startAdmin();
@@ -627,6 +735,9 @@ document.addEventListener('click', async e => {
   if (t.dataset.goto) { goDay(t.dataset.goto); const el = t.dataset.rid && document.getElementById('n-' + t.dataset.rid); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   if (t.dataset.sel) { pickChip(S.sel, t.dataset.sel); return; }
   if (t.dataset.qsel) { pickChip(S.qsel, t.dataset.qsel); return; }
+  if (t.dataset.bact === 'add') { const l = readBlanks(); l.push({ l: '', a: '' }); renderBlanks(l); document.querySelector('#bbl [data-bj]:last-child [data-bf=a]')?.focus(); return; }
+  if (t.dataset.bact === 'del') { const l = readBlanks(); l.splice(+t.dataset.j, 1); renderBlanks(l); return; }
+  if (t.dataset.bact === 'noimg') { S.bdraft.img = ''; $('#bprev').innerHTML = ''; $('#bimgin').value = ''; return; }
   if (t.dataset.qact === 'add') { syncDraft(); S.qdraft.push(newQ()); $('#qb').innerHTML = qBuilderHTML(); $('#qb .qcard:last-child textarea')?.focus(); return; }
   if (t.dataset.qact === 'del') { syncDraft(); S.qdraft.splice(+t.dataset.i, 1); $('#qb').innerHTML = qBuilderHTML(); return; }
   if (t.dataset.qa != null) {
@@ -703,6 +814,15 @@ document.addEventListener('click', async e => {
     const upd = a === 'cdel' ? { sched: (r.sched || []).filter((_, k) => k !== i) } : a === 'ccdel' ? { courses: (r.courses || []).filter((_, k) => k !== i) } : a === 'xdel' ? { extra: (r.extra || []).filter((_, k) => k !== i) } : { off: (r.off || []).filter(d => d !== t.dataset.d) };
     await save(() => updateDoc(doc(db, 'roster', id), upd));
   }
+  else if (a === 'bsub') {
+    const q = S.bank.find(x => x.id === id); if (!q || !S.profile) return;
+    const A = S.bans[id] || [], labels = q.labels || [''], left = labels.filter((_, j) => !String(A[j] || '').trim()).length;
+    arm(t, async () => { const rid = S.profile.rid, day = qday(), cur = attOf(rid, id);
+      const hist = [...(cur?.hist || []).filter(h => h.day !== day), { day, ans: labels.map((_, j) => String(A[j] || '').trim().slice(0, 100)), at: Date.now() }].slice(-30);
+      if (await save(() => setDoc(doc(db, 'battempts', rid + '_' + id), { rid, qid: id, hist }), t)) { delete S.bkeys[id]; delete S.bans[id]; refresh(true); } },
+      left ? `빈칸 ${left}개가 비었어요. 그래도 제출하려면 한 번 더` : '한 번 더 누르면 제출');
+  }
+  else if (a === 'bdel') arm(t, () => save(async () => { const b = writeBatch(db); b.delete(doc(db, 'bank', id)); b.delete(doc(db, 'bankImg', id)); b.delete(doc(db, 'bankKeys', id)); await b.commit(); }));
   else if (a === 'wnadd') { S.wnAdd = !S.wnAdd; refresh(true); $('#wxt')?.focus(); }
   else if (a === 'wnall') { S.wnAll = !S.wnAll; refresh(true); }
   else if (a === 'wnedit') { S.wnEdit = id; refresh(true); $('#wnv')?.focus(); }
@@ -772,14 +892,26 @@ function fillEnd(li, which) {
   for (const [a, b] of which) { const st = li.querySelector(`[data-cf=${a}]`), en = li.querySelector(`[data-cf=${b}]`); if (st?.value && en) setTime(li, b, addMin(st.value, D)); }
 }
 document.addEventListener('input', e => {
+  if (e.target.dataset?.bq) { (S.bans[e.target.dataset.bq] || (S.bans[e.target.dataset.bq] = []))[+e.target.dataset.bi] = e.target.value; return; }
   const cf = e.target.dataset?.cf; if (cf === 's' || cf === 'xs') { fillEnd(e.target.closest('li[data-rid]'), cf === 's' ? [['s', 'e']] : [['xs', 'xe']]); return; } const i = e.target.dataset?.qi; if (i != null && S.quiz) { (S.qans[S.quiz] || (S.qans[S.quiz] = []))[+i] = e.target.value; updLeft(); } });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('#viewer')) closeViewer();
   if (e.target.id === 'edv' && e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-act="esave"]')?.click(); }
   if (e.target.id === 'edv' && e.key === 'Escape') { S.editing = null; adminRefresh(); }
 });
-document.addEventListener('change', e => {
+document.addEventListener('change', async e => {
   if (e.target.dataset?.ph) { upPhotos(e.target); return; }
+  if (e.target.id === 'bcat') { S.bdraft.cat = e.target.value; $('#bsub').innerHTML = CATS[e.target.value].map(x => `<option>${x}</option>`).join(''); S.bdraft.sub = $('#bsub').value; return; }
+  if (e.target.id === 'bsub') { S.bdraft.sub = e.target.value; return; }
+  if (e.target.id === 'bkfilter') { S.bkf = e.target.value; bankRefresh(); return; }
+  if (e.target.id === 'bimgin') { const f = e.target.files?.[0]; if (!f) return; $('#bprev').innerHTML = '<p class="note">그림 줄이는 중…</p>';
+    try { S.bdraft.img = await shrink(f, 1600, 0.85, 700000); $('#bprev').innerHTML = `<img class="bimg" src="${S.bdraft.img}" alt="미리보기"><button type="button" class="mini" data-bact="noimg">그림 빼기</button>`; } catch { $('#bprev').innerHTML = '<p class="err">그림을 열 수 없어요.</p>'; } return; }
+  if (e.target.dataset?.rc || e.target.dataset?.rs) {
+    const li = e.target.closest('li[data-rid]'), r = S.roster.find(x => x.id === li?.dataset.rid); if (!r) return;
+    const set = new Set(r.range || []);
+    if (e.target.dataset.rc) { const c = e.target.dataset.rc; for (const x of CATS[c]) e.target.checked ? set.add(c + '/' + x) : set.delete(c + '/' + x); }
+    else e.target.checked ? set.add(e.target.dataset.rs) : set.delete(e.target.dataset.rs);
+    save(() => updateDoc(doc(db, 'roster', r.id), { range: [...set] })); return; }
   if (e.target.dataset?.tf) { const li = e.target.closest('li[data-rid]'), cf = e.target.dataset.tf; if (!li) return;
     const h = li.querySelector(`select[data-tf=${cf}][data-p=h]`).value, m = li.querySelector(`select[data-tf=${cf}][data-p=m]`).value;
     setTime(li, cf, `${h}:${m}`); if (cf === 's') fillEnd(li, [['s', 'e']]); if (cf === 'xs') fillEnd(li, [['xs', 'xe']]); return; }
@@ -818,6 +950,15 @@ document.addEventListener('submit', async e => {
     b.set(doc(db, 'quizzes', qid), { title: title.slice(0, 60), date, rids, at: Date.now(), qs: S.qdraft.map(q => ({ type: q.type, t: q.t.trim(), opts: q.type === 'mc' ? q.opts.map(o => o.trim().slice(0, 120)) : [] })) });
     b.set(doc(db, 'quizKeys', qid), { ans: S.qdraft.map(q => q.type === 'mc' ? String(q.ans) : q.key.trim()) });
     if (await save(() => b.commit(), btn)) { S.qdraft = [newQ()]; $('#qb').innerHTML = qBuilderHTML(); $('#qt').value = ''; fm.textContent = `${rids.length}명에게 퀴즈를 냈어요.`; }
+  } else if (f.id === 'bkf') {
+    const fm = $('#bmsg'), cat = $('#bcat').value, sub = $('#bsub').value, text = $('#btext').value.trim(), bl = readBlanks();
+    if (!S.bdraft.img && !text) { fm.textContent = '문제 그림이나 문제 글을 넣어 주세요.'; return; }
+    if (bl.some(b => !b.a.trim())) { fm.textContent = '모든 빈칸의 정답을 적어 주세요.'; return; }
+    const id = uid('b'), b = writeBatch(db), img = S.bdraft.img;
+    b.set(doc(db, 'bank', id), { cat, sub, text: text.slice(0, 600), labels: bl.map(x => x.l.trim().slice(0, 20)), hasImg: !!img, at: Date.now() });
+    b.set(doc(db, 'bankKeys', id), { ans: bl.map(x => x.a.trim().slice(0, 100)) });
+    if (img) b.set(doc(db, 'bankImg', id), { data: img });
+    if (await save(() => b.commit(), btn)) { if (img) S.bimg[id] = img; S.bdraft.img = ''; $('#bprev').innerHTML = ''; $('#bimgin').value = ''; $('#btext').value = ''; renderBlanks([{ l: '', a: '' }]); fm.textContent = `${cat} · ${sub} 문제를 저장했어요.`; }
   } else if (f.id === 'stf') {
     const name = $('#sn').value.trim(); if (!name) return;
     const used = new Set(S.roster.flatMap(r => [r.sc, r.pc])); let sc, pc;
