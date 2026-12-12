@@ -245,7 +245,7 @@ function classTabHTML(rid, mode) {
 function wnOf(rid) { const o = {}; for (const s of S.subs) if (s.rid === rid) for (const [k, v] of Object.entries(s.wn || {})) if (!o[k] || (v.at || 0) > (o[k].at || 0)) o[k] = v; return o; }
 function wnxOf(rid) { const m = {}; for (const s of S.subs) if (s.rid === rid) for (const x of s.wnx || []) if (!m[x.id] || (x.at || 0) > (m[x.id].at || 0)) m[x.id] = x; return Object.values(m).sort((a, b) => (b.at || 0) - (a.at || 0)); }
 /* ---------- 빈칸 문제 은행 ---------- */
-const CATS = { '미적분': ['극한', '연속', '미분', '적분'], '대수': ['지수', '로그함수', '삼각함수', '수열'], '확률과 통계': ['경우의 수', '확률', '통계'] };
+const CATS = { '미적분': ['극한', '연속', '미분', '적분', '전범위'], '대수': ['지수', '로그함수', '삼각함수', '수열', '전범위'], '확률과 통계': ['경우의 수', '확률', '통계', '전범위'] };
 const qday = () => ymd(new Date(Date.now() - 9 * 3600e3));
 const bkey = q => q.cat + '/' + q.sub;
 const attOf = (rid, qid) => S.batt.find(a => a.id === rid + '_' + qid);
