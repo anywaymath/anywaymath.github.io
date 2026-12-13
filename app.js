@@ -255,21 +255,24 @@ async function loadBKey(id) { if (S.bkeys[id] !== undefined) return; S.bkeys[id]
 async function loadBImg(id) { if (S.bimg[id] !== undefined) return; S.bimg[id] = 'loading'; try { const x = await getDoc(doc(db, 'bankImg', id)); S.bimg[id] = x.exists() ? safeImg(x.data().data) || 'gone' : 'gone'; } catch { S.bimg[id] = 'gone'; } refresh(); }
 const bImgTag = (q, cls = 'bimg') => { if (!q.hasImg) return ''; const d = S.bimg[q.id]; if (d === undefined) loadBImg(q.id); return d && d !== 'loading' && d !== 'gone' ? `<img class="${cls}" src="${d}" alt="문제 그림">` : `<p class="note">${d === 'gone' ? '그림이 없어요' : '그림 불러오는 중…'}</p>`; };
 const bkeyOf = id => Array.isArray(S.bkeys[id]) ? S.bkeys[id] : null;
+/* 범위를 고르지 않은 학생은 문제은행 전체에서 출제 */
+const poolFor = r => { const range = new Set(r?.range || []); return range.size ? S.bank.filter(q => range.has(bkey(q))) : S.bank; };
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 async function ensureDaily() {
   if (S.view !== 'student' || !S.profile || !S.ld.bank || !S.ld.batt || !S.ld.bdaily) return;
   const rid = S.profile.rid, day = qday(), id = rid + '_' + day;
   if (S.bdaily.some(d => d.id === id) || S.dailyBusy === id) return;
-  const range = new Set(S.roster[0]?.range || []), pool = S.bank.filter(q => range.has(bkey(q)));
+  const pool = poolFor(S.roster[0]);
   if (!pool.length) return;
   S.dailyBusy = id;
   try {
     for (const q of pool) if (attOf(rid, q.id) && !bkeyOf(q.id)) { delete S.bkeys[q.id]; await loadBKey(q.id); }
-    const pri = [], later = [];
+    const pri = [], later = [], recent = [];
     for (const q of pool) { const h = attOf(rid, q.id)?.hist || [], last = h[h.length - 1];
       if (!last) { pri.push(q); continue; }
-      if (!bAllOk(bkeyOf(q.id), last.ans)) pri.push(q); else if ((pd(day) - pd(last.day)) / 864e5 > 4) later.push(q); }
-    const pick = [...shuffle(pri), ...shuffle(later)].slice(0, 2).map(q => q.id);
+      if (!bAllOk(bkeyOf(q.id), last.ans)) pri.push(q); else if ((pd(day) - pd(last.day)) / 864e5 > 4) later.push(q); else recent.push(q); }
+    // 문제가 모자라면 최근에 맞힌 문제로라도 채워서 매일 2문제를 맞춰요
+    const pick = [...shuffle(pri), ...shuffle(later), ...shuffle(recent)].slice(0, 2).map(q => q.id);
     if (pick.length) await setDoc(doc(db, 'bdaily', id), { rid, day, qids: pick, at: Date.now() });
   } catch (e) { console.error(e); }
 }
@@ -285,9 +288,9 @@ function bqHTML(q, rid, day, mode, i) {
   return `<div class="qq"><h3>${i + 1}번 <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span></h3>${bImgTag(q)}${q.text ? `<p class="qt">${esc(q.text)}</p>` : ''}${body}</div>`;
 }
 function dailyHTML(rid, mode) {
-  const r = S.roster.find(x => x.id === rid); if (!(r?.range || []).length && mode !== 'view') return '';
+  const r = S.roster.find(x => x.id === rid); if (!poolFor(r).length && mode !== 'view') return '';
   const day = qday(), d = S.bdaily.find(x => x.id === rid + '_' + day);
-  if (!d) return (r?.range || []).length ? `<div class="panel"><h2 style="margin-top:0">오늘의 빈칸 퀴즈</h2><p class="note">${mode === 'student' ? '문제를 준비하고 있어요…' : '아직 오늘 문제를 열지 않았어요.'}</p></div>` : '';
+  if (!d) return poolFor(r).length ? `<div class="panel"><h2 style="margin-top:0">오늘의 빈칸 퀴즈</h2><p class="note">${mode === 'student' ? '문제를 준비하고 있어요…' : '아직 오늘 문제를 열지 않았어요.'}</p></div>` : '';
   const qs = (d.qids || []).map(id => S.bank.find(q => q.id === id)).filter(Boolean);
   return `<div class="panel"><h2 style="margin-top:0">오늘의 빈칸 퀴즈</h2><p class="note" style="margin-top:0">매일 아침 9시에 새 문제가 나와요.</p>${qs.map((q, i) => bqHTML(q, rid, day, mode, i)).join('') || '<p class="note">문제가 지워졌어요.</p>'}</div>`;
 }
@@ -494,7 +497,7 @@ function adminFrame() {
     <label style="margin-top:12px">문제 글 (선택)<textarea id="btext" rows="2" maxlength="600" placeholder="그림만으로 충분하면 비워도 돼요"></textarea></label>
     <div id="bbl"></div><div class="row"><button type="button" class="mini" data-bact="add">+ 빈칸 추가</button></div>
     <div class="row"><button class="pri" type="submit" id="bsave">문제 저장</button><button type="button" id="bcancel" data-bact="cancel" hidden>수정 취소</button><span class="note" id="bmsg" role="status"></span></div></form>
-    <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 2문제가 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
+    <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 2문제가 자동으로 나가요. 아무것도 체크하지 않으면 문제은행 전체에서 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
     <h2>오늘 빈칸 퀴즈 결과</h2><ul class="adm" id="bkres"></ul>
     <h2>문제 목록</h2><div class="row" style="margin-top:0"><select id="bkfilter" style="width:auto"><option value="">전체</option>${cats.map(c => `<optgroup label="${c}"><option value="${c}">${c} 전체</option>${CATS[c].map(x => `<option value="${c}/${x}">${x}</option>`).join('')}</optgroup>`).join('')}</select></div><ul class="adm" id="bklist"></ul>`;
     renderBlanks([{ l: '', a: '' }]);
@@ -543,12 +546,12 @@ function bankRefresh() {
   const all = S.bank.slice().sort((a, b) => (b.at || 0) - (a.at || 0)), f = S.bkf;
   const keep = { ...Object.fromEntries([...document.querySelectorAll('#bkrange details')].map(d => [d.dataset.rid, d.open])) };
   $('#bkrange').innerHTML = S.roster.length ? byName().map(r => { const set = new Set(r.range || []), n = S.bank.filter(q => set.has(bkey(q))).length;
-    return `<li data-rid="${esc(r.id)}"><details${keep[r.id] ? ' open' : ''} data-rid="${esc(r.id)}"><summary style="margin:0;color:var(--ink)"><b>${esc(r.name)}</b> <span class="note" style="margin:0">${set.size ? `${set.size}개 단원 · 문제 ${n}개` : '범위 없음 (빈칸 퀴즈 안 나감)'}</span></summary><div class="rng">${Object.entries(CATS).map(([c, subs]) => { const on = subs.filter(x => set.has(c + '/' + x)).length;
+    return `<li data-rid="${esc(r.id)}"><details${keep[r.id] ? ' open' : ''} data-rid="${esc(r.id)}"><summary style="margin:0;color:var(--ink)"><b>${esc(r.name)}</b> <span class="note" style="margin:0">${set.size ? `${set.size}개 단원 · 문제 ${n}개` : `전체 범위 · 문제 ${S.bank.length}개`}</span></summary><div class="rng">${Object.entries(CATS).map(([c, subs]) => { const on = subs.filter(x => set.has(c + '/' + x)).length;
       return `<div class="rg"><label class="ck"><input type="checkbox" data-rc="${c}"${on === subs.length ? ' checked' : ''}${on && on < subs.length ? ' data-mixed="1"' : ''}><b>${c}</b></label>${subs.map(x => `<label class="ck"><input type="checkbox" data-rs="${c}/${x}"${set.has(c + '/' + x) ? ' checked' : ''}>${x}</label>`).join('')}</div>`; }).join('')}</div></details></li>`; }).join('') : '<p class="empty">먼저 학생을 추가해 주세요.</p>';
   document.querySelectorAll('[data-mixed]').forEach(el => { el.indeterminate = true; });
   const day = qday();
   $('#bkres').innerHTML = S.roster.length ? byName().map(r => { const d = S.bdaily.find(x => x.id === r.id + '_' + day);
-    if (!d) return `<li><b>${esc(r.name)}</b> <span class="note" style="margin:0">${(r.range || []).length ? '아직 오늘 문제를 안 열었어요' : '범위 없음'}</span></li>`;
+    if (!d) return `<li><b>${esc(r.name)}</b> <span class="note" style="margin:0">${poolFor(r).length ? '아직 오늘 문제를 안 열었어요' : '문제은행이 비어 있어요'}</span></li>`;
     const res = (d.qids || []).map(id => { const q = S.bank.find(x => x.id === id), h = (attOf(r.id, id)?.hist || []).find(x => x.day === day); if (!q) return '삭제된 문제';
       return `${esc(q.sub)} ${h ? (bAllOk(bkeyOf(id), h.ans) ? '<span class="mo">○</span>' : '<span class="mx">×</span>') : '<span class="note" style="margin:0">안 품</span>'}`; });
     return `<li><b>${esc(r.name)}</b> · ${res.join(' · ')}</li>`; }).join('') : '';
