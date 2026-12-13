@@ -157,7 +157,7 @@ const db = getFirestore(fb);
 /* ---------- 상태 ---------- */
 const newQ = () => ({ type: 'mc', t: '', opts: ['', '', '', '', ''], ans: '', key: '' });
 const S = { user: null, profile: null, view: null, tab: 'ov', prev: '', pick: 'student', day: today(), sel: new Set(), qsel: new Set(), editing: null, replying: null, noteOpen: null,
-  hw: [], roster: [], people: {}, subs: [], quizzes: [], qsubs: [], keys: {}, quiz: null, qans: {}, qdraft: [newQ()], pics: {}, ovEnd: today(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', bdraft: { img: '', n: 1 }, unsub: [] };
+  hw: [], roster: [], people: {}, subs: [], quizzes: [], qsubs: [], keys: {}, quiz: null, qans: {}, qdraft: [newQ()], pics: {}, ovEnd: today(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', bdraft: { img: '', n: 1 }, bedit: null, unsub: [] };
 const stopAll = () => { S.unsub.forEach(f => f()); S.unsub = []; };
 const rows = snap => snap.docs.map(d => ({ ...d.data(), id: d.id }));
 const byName = () => [...S.roster].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
@@ -487,12 +487,13 @@ function adminFrame() {
     tb.innerHTML = `<div id="clbody"></div>`;
   } else if (S.tab === 'bk') {
     const cats = Object.keys(CATS), c0 = S.bdraft.cat || cats[0];
-    tb.innerHTML = `<form class="panel" id="bkf"><h2 style="margin-top:0">빈칸 문제 넣기</h2>
+    S.bedit = null; S.bdraft.keep = false; S.bdraft.img = '';
+    tb.innerHTML = `<form class="panel" id="bkf"><h2 style="margin-top:0" id="bkfh">빈칸 문제 넣기</h2>
     <div class="grid"><label>대분류<select id="bcat">${cats.map(c => `<option${c === c0 ? ' selected' : ''}>${c}</option>`).join('')}</select></label><label>소분류<select id="bsub">${CATS[c0].map(x => `<option${x === S.bdraft.sub ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
     <label style="margin-top:12px">문제 그림 (수식을 쓴 이미지·교재 사진)<input type="file" id="bimgin" accept="image/*"></label><div id="bprev"></div>
     <label style="margin-top:12px">문제 글 (선택)<textarea id="btext" rows="2" maxlength="600" placeholder="그림만으로 충분하면 비워도 돼요"></textarea></label>
     <div id="bbl"></div><div class="row"><button type="button" class="mini" data-bact="add">+ 빈칸 추가</button></div>
-    <div class="row"><button class="pri" type="submit">문제 저장</button><span class="note" id="bmsg" role="status"></span></div></form>
+    <div class="row"><button class="pri" type="submit" id="bsave">문제 저장</button><button type="button" id="bcancel" data-bact="cancel" hidden>수정 취소</button><span class="note" id="bmsg" role="status"></span></div></form>
     <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 2문제가 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
     <h2>오늘 빈칸 퀴즈 결과</h2><ul class="adm" id="bkres"></ul>
     <h2>문제 목록</h2><div class="row" style="margin-top:0"><select id="bkfilter" style="width:auto"><option value="">전체</option>${cats.map(c => `<optgroup label="${c}"><option value="${c}">${c} 전체</option>${CATS[c].map(x => `<option value="${c}/${x}">${x}</option>`).join('')}</optgroup>`).join('')}</select></div><ul class="adm" id="bklist"></ul>`;
@@ -524,8 +525,21 @@ function pendingNotes() { const pend = []; for (const r of S.roster) { const ns 
 function renderBlanks(list) {
   $('#bbl').innerHTML = list.map((b, j) => `<div class="addrow" data-bj="${j}"><span class="il">빈칸 ${j + 1}</span><input data-bf="l" value="${esc(b.l)}" maxlength="20" placeholder="이름 (선택) 예: (가)" style="width:9.5em"><input data-bf="a" value="${esc(b.a)}" maxlength="100" placeholder="정답 (여러 개 인정하면 쉼표)" style="flex:1 1 12em"><button type="button" class="mini" data-bact="del" data-j="${j}" aria-label="빈칸 삭제"${list.length < 2 ? ' disabled' : ''}>×</button></div>`).join('');
 }
+function bankForm(q) {
+  S.bedit = q ? q.id : null; S.bdraft.img = ''; S.bdraft.keep = !!q?.hasImg; $('#bimgin').value = '';
+  const cat = q && CATS[q.cat] ? q.cat : S.bdraft.cat || Object.keys(CATS)[0];
+  $('#bcat').value = cat; $('#bsub').innerHTML = CATS[cat].map(x => `<option>${x}</option>`).join('');
+  if (q && CATS[cat].includes(q.sub)) $('#bsub').value = q.sub; else if (!q && S.bdraft.sub && CATS[cat].includes(S.bdraft.sub)) $('#bsub').value = S.bdraft.sub;
+  $('#btext').value = q?.text || '';
+  const key = q ? bkeyOf(q.id) || [] : [];
+  renderBlanks(q ? (q.labels || ['']).map((l, j) => ({ l: l || '', a: key[j] ?? '' })) : [{ l: '', a: '' }]);
+  $('#bprev').innerHTML = q?.hasImg ? `<span id="bold">${bImgTag(q)}</span><button type="button" class="mini" data-bact="noimg">그림 빼기</button><p class="note">새 그림을 고르면 바뀌어요.</p>` : '';
+  $('#bkfh').textContent = q ? `문제 수정 · ${q.cat} · ${q.sub}` : '빈칸 문제 넣기';
+  $('#bsave').textContent = q ? '수정 저장' : '문제 저장'; $('#bcancel').hidden = !q; $('#bmsg').textContent = '';
+}
 const readBlanks = () => [...document.querySelectorAll('#bbl [data-bj]')].map(r => ({ l: r.querySelector('[data-bf=l]').value, a: r.querySelector('[data-bf=a]').value }));
 function bankRefresh() {
+  const bo = $('#bold'), eq = S.bedit && S.bank.find(x => x.id === S.bedit); if (bo && eq && S.bdraft.keep && !S.bdraft.img && !bo.querySelector('img')) bo.innerHTML = bImgTag(eq);
   const all = S.bank.slice().sort((a, b) => (b.at || 0) - (a.at || 0)), f = S.bkf;
   const keep = { ...Object.fromEntries([...document.querySelectorAll('#bkrange details')].map(d => [d.dataset.rid, d.open])) };
   $('#bkrange').innerHTML = S.roster.length ? byName().map(r => { const set = new Set(r.range || []), n = S.bank.filter(q => set.has(bkey(q))).length;
@@ -540,7 +554,7 @@ function bankRefresh() {
     return `<li><b>${esc(r.name)}</b> · ${res.join(' · ')}</li>`; }).join('') : '';
   const list = all.filter(q => !f || (f.includes('/') ? bkey(q) === f : q.cat === f));
   $('#bklist').innerHTML = list.length ? list.map(q => { const key = bkeyOf(q.id) || [], tries = S.batt.flatMap(a => a.qid === q.id ? a.hist || [] : []), ok = tries.filter(h => bAllOk(key, h.ans)).length;
-    return `<li><div class="bkit">${q.hasImg ? bImgTag(q, 'bthumb') : ''}<div class="bb"><div class="ah"><span class="src">${esc(q.cat)} · ${esc(q.sub)}</span><span class="sp"><button class="mini danger" data-act="bdel" data-id="${esc(q.id)}">삭제</button></span></div>
+    return `<li><div class="bkit">${q.hasImg ? bImgTag(q, 'bthumb') : ''}<div class="bb"><div class="ah"><span class="src">${esc(q.cat)} · ${esc(q.sub)}</span><span class="sp"><button class="mini" data-bact="edit" data-id="${esc(q.id)}"${S.bedit === q.id ? ' aria-pressed="true"' : ''}>${S.bedit === q.id ? '수정 중' : '수정'}</button> <button class="mini danger" data-act="bdel" data-id="${esc(q.id)}">삭제</button></span></div>
     ${q.text ? `<p class="qt" style="margin:4px 0">${esc(q.text)}</p>` : ''}<p class="meta">정답: ${(q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)} <b>${esc(key[j] ?? '')}</b>`).join(' · ')}</p>
     <p class="meta">${tries.length ? `푼 횟수 ${tries.length}번 · 정답률 ${Math.round(ok / tries.length * 100)}%` : '아직 아무도 안 풀었어요'}</p></div></div></li>`; }).join('') : `<p class="empty">${S.bank.length ? '이 분류에는 문제가 없어요.' : '아직 넣은 문제가 없어요. 위에서 첫 문제를 넣어 보세요.'}</p>`;
 }
@@ -737,7 +751,9 @@ document.addEventListener('click', async e => {
   if (t.dataset.qsel) { pickChip(S.qsel, t.dataset.qsel); return; }
   if (t.dataset.bact === 'add') { const l = readBlanks(); l.push({ l: '', a: '' }); renderBlanks(l); document.querySelector('#bbl [data-bj]:last-child [data-bf=a]')?.focus(); return; }
   if (t.dataset.bact === 'del') { const l = readBlanks(); l.splice(+t.dataset.j, 1); renderBlanks(l); return; }
-  if (t.dataset.bact === 'noimg') { S.bdraft.img = ''; $('#bprev').innerHTML = ''; $('#bimgin').value = ''; return; }
+  if (t.dataset.bact === 'edit') { const q = S.bank.find(x => x.id === t.dataset.id); if (!q) return; if (!bkeyOf(q.id)) loadBKey(q.id); bankForm(q); bankRefresh(); $('#bkf').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (t.dataset.bact === 'cancel') { bankForm(null); bankRefresh(); return; }
+  if (t.dataset.bact === 'noimg') { S.bdraft.keep = false; S.bdraft.img = ''; $('#bprev').innerHTML = ''; $('#bimgin').value = ''; return; }
   if (t.dataset.qact === 'add') { syncDraft(); S.qdraft.push(newQ()); $('#qb').innerHTML = qBuilderHTML(); $('#qb .qcard:last-child textarea')?.focus(); return; }
   if (t.dataset.qact === 'del') { syncDraft(); S.qdraft.splice(+t.dataset.i, 1); $('#qb').innerHTML = qBuilderHTML(); return; }
   if (t.dataset.qa != null) {
@@ -822,7 +838,7 @@ document.addEventListener('click', async e => {
       if (await save(() => setDoc(doc(db, 'battempts', rid + '_' + id), { rid, qid: id, hist }), t)) { delete S.bkeys[id]; delete S.bans[id]; refresh(true); } },
       left ? `빈칸 ${left}개가 비었어요. 그래도 제출하려면 한 번 더` : '한 번 더 누르면 제출');
   }
-  else if (a === 'bdel') arm(t, () => save(async () => { const b = writeBatch(db); b.delete(doc(db, 'bank', id)); b.delete(doc(db, 'bankImg', id)); b.delete(doc(db, 'bankKeys', id)); await b.commit(); }));
+  else if (a === 'bdel') arm(t, () => save(async () => { const b = writeBatch(db); b.delete(doc(db, 'bank', id)); b.delete(doc(db, 'bankImg', id)); b.delete(doc(db, 'bankKeys', id)); await b.commit(); if (S.bedit === id && $('#bkf')) bankForm(null); }));
   else if (a === 'wnadd') { S.wnAdd = !S.wnAdd; refresh(true); $('#wxt')?.focus(); }
   else if (a === 'wnall') { S.wnAll = !S.wnAll; refresh(true); }
   else if (a === 'wnedit') { S.wnEdit = id; refresh(true); $('#wnv')?.focus(); }
@@ -905,7 +921,7 @@ document.addEventListener('change', async e => {
   if (e.target.id === 'bsub') { S.bdraft.sub = e.target.value; return; }
   if (e.target.id === 'bkfilter') { S.bkf = e.target.value; bankRefresh(); return; }
   if (e.target.id === 'bimgin') { const f = e.target.files?.[0]; if (!f) return; $('#bprev').innerHTML = '<p class="note">그림 줄이는 중…</p>';
-    try { S.bdraft.img = await shrink(f, 1600, 0.85, 700000); $('#bprev').innerHTML = `<img class="bimg" src="${S.bdraft.img}" alt="미리보기"><button type="button" class="mini" data-bact="noimg">그림 빼기</button>`; } catch { $('#bprev').innerHTML = '<p class="err">그림을 열 수 없어요.</p>'; } return; }
+    try { S.bdraft.img = await shrink(f, 1600, 0.85, 700000); S.bdraft.keep = false; $('#bprev').innerHTML = `<img class="bimg" src="${S.bdraft.img}" alt="미리보기"><button type="button" class="mini" data-bact="noimg">그림 빼기</button>`; } catch { $('#bprev').innerHTML = '<p class="err">그림을 열 수 없어요.</p>'; } return; }
   if (e.target.dataset?.rc || e.target.dataset?.rs) {
     const li = e.target.closest('li[data-rid]'), r = S.roster.find(x => x.id === li?.dataset.rid); if (!r) return;
     const set = new Set(r.range || []);
@@ -952,12 +968,17 @@ document.addEventListener('submit', async e => {
     if (await save(() => b.commit(), btn)) { S.qdraft = [newQ()]; $('#qb').innerHTML = qBuilderHTML(); $('#qt').value = ''; fm.textContent = `${rids.length}명에게 퀴즈를 냈어요.`; }
   } else if (f.id === 'bkf') {
     const fm = $('#bmsg'), cat = $('#bcat').value, sub = $('#bsub').value, text = $('#btext').value.trim(), bl = readBlanks();
-    if (!S.bdraft.img && !text) { fm.textContent = '문제 그림이나 문제 글을 넣어 주세요.'; return; }
+    const old = S.bedit ? S.bank.find(x => x.id === S.bedit) : null;
+    if (S.bedit && !old) { bankForm(null); bankRefresh(); fm.textContent = '이 문제는 이미 삭제됐어요.'; return; }
+    const keep = !!old && S.bdraft.keep;
+    if (!S.bdraft.img && !keep && !text) { fm.textContent = '문제 그림이나 문제 글을 넣어 주세요.'; return; }
     if (bl.some(b => !b.a.trim())) { fm.textContent = '모든 빈칸의 정답을 적어 주세요.'; return; }
-    const id = uid('b'), b = writeBatch(db), img = S.bdraft.img;
-    b.set(doc(db, 'bank', id), { cat, sub, text: text.slice(0, 600), labels: bl.map(x => x.l.trim().slice(0, 20)), hasImg: !!img, at: Date.now() });
+    const id = old ? old.id : uid('b'), b = writeBatch(db), img = S.bdraft.img;
+    b.set(doc(db, 'bank', id), { cat, sub, text: text.slice(0, 600), labels: bl.map(x => x.l.trim().slice(0, 20)), hasImg: !!img || keep, at: old ? old.at || Date.now() : Date.now(), ...(old ? { edited: Date.now() } : {}) });
     b.set(doc(db, 'bankKeys', id), { ans: bl.map(x => x.a.trim().slice(0, 100)) });
     if (img) b.set(doc(db, 'bankImg', id), { data: img });
+    else if (old?.hasImg && !keep) b.delete(doc(db, 'bankImg', id));
+    if (old) { if (await save(() => b.commit(), btn)) { if (img) S.bimg[id] = img; else if (!keep) delete S.bimg[id]; bankForm(null); bankRefresh(); $('#bmsg').textContent = `${cat} · ${sub} 문제를 고쳤어요.`; } return; }
     if (await save(() => b.commit(), btn)) { if (img) S.bimg[id] = img; S.bdraft.img = ''; $('#bprev').innerHTML = ''; $('#bimgin').value = ''; $('#btext').value = ''; renderBlanks([{ l: '', a: '' }]); fm.textContent = `${cat} · ${sub} 문제를 저장했어요.`; }
   } else if (f.id === 'stf') {
     const name = $('#sn').value.trim(); if (!name) return;
