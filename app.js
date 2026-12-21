@@ -246,8 +246,8 @@ function wnOf(rid) { const o = {}; for (const s of S.subs) if (s.rid === rid) fo
 function wnxOf(rid) { const m = {}; for (const s of S.subs) if (s.rid === rid) for (const x of s.wnx || []) if (!m[x.id] || (x.at || 0) > (m[x.id].at || 0)) m[x.id] = x; return Object.values(m).sort((a, b) => (b.at || 0) - (a.at || 0)); }
 /* ---------- 빈칸 문제 은행 ---------- */
 // 대분류·소분류: 교재 한글 파일(폴더·파일) 기준. 목록에 없는 분류를 가진 기존 문제는 아래 mergeCats가 '(기존)' 소분류로 붙여서 그대로 보여 줘요.
-/* 문제은행 대분류 → 소분류 (수학과외 교재 한글파일 기준) */
-const BASE_CATS = {"공통수학1":["내분점·외분점","원의 방정식","이차방정식 근의 분리","이차함수 근의 분리","일차·이차 부등식과 연립","직선의 방정식","평행이동·대칭이동"],"공통수학2":["1. 집합","2. 명제","3. 함수","4. 유리·무리함수","5. 순열·조합"],"대수":["시작 1. 지수·로그","시작 2.1 삼각함수","시작 2.2 사인·코사인법칙","시작 3 수열","시작 3.4 수열의 귀납적 정의","중간 1.1 지수","중간 1.7 지수·로그 방부등식 심화","중간 2.3 삼각함수","중간 3 수열","중간 4 수열의 귀납적 정의","끝 1.1 지수","끝 3 삼각함수","끝 3 수열","외전 1.1 지수","지수 짜바리","지수함수 모의고사","handmade 1.1 지수","handmade 1.2 로그","handmade 1.3~4 지수·로그함수","handmade 1.5 지수·로그 활용","handmade 1.5 지수함수와 로그함수의 관계","handmade 1.6~7 지수·로그 방부등식","handmade 2.1~2 삼각함수 그래프·방부등식","handmade 2.3 사인·코사인법칙","handmade 3.1 등차수열","handmade 3.2 등비수열","handmade 3.2.5 등차·등비수열","handmade 3.3 시그마","handmade 3.4 수열의 귀납적 정의","handmade 수열 (내신용)","first 수학1 수열","상용로그","군수열·멱급수·계차수열","귀납법 일반항이 들어간 시그마"],"미적분":["시작 1 함수의 극한과 연속","시작 2.1 미분계수와 미분가능성","시작 2.2 접선·증가감소·극대극소·최대최소","시작 2.3 다항함수와 위치·속도·가속도","시작 3.1 부정적분과 정적분","시작 3.2 정적분이 포함된 등식과 넓이","중간 1. 함수의 극한","중간 2. 미분(1)","중간 2. 미분(2)","중간 적분(1)","중간 적분(2)","중간 미분안","중간 적분안","중간 전범위1","중간 전범위2","중간 전범위3","중간 전범위4","끝 1. 함수의 극한","끝 2. 미분(1)","끝 2. 미분(2)","끝 적분(1)","끝 적분(2)","마스터 적분"],"고급미적분":["1.1 수열의 극한","1.2 등비수열의 극한","1.3 급수","1.4 등비급수와 도형","2.1 삼각함수의 덧셈정리","2.2 지수·로그·삼각함수의 극한","2.3 도형의 극한과 지수·로그·삼각함수의 미분","3.1 몫·합성함수·로그 미분법","3.2 여러 가지 미분법","3.x 삼각함수의 미적분(교육과정 외)","4.1 접선·증가감소·극대극소","4.2 여러 가지 함수의 그래프","4.3 합성함수 해석","4.4 도함수의 활용","4.5 미분가능성","5.1 부정적분과 정적분","5.2 치환·유리·부분적분","5.3 정적분과 구분구적법","5.4 넓이와 부피","5.5 이동거리와 움직인 거리","최종 암기 사항","함수의 종류","역함수의 미분계수","미적분 문제 모음"],"확률과 통계":["시작 1. 경우의 수","시작 2. 확률","시작 3. 통계","중간 1. 경우의 수","중간 경우의 수 추가","중간 2. 확률","중간 3. 통계","handmade 1.1 수형도·경우의 수·순열·조합","handmade 1.2 중복순열·중복조합·원순열·같은 것이 있는 순열","handmade 2. 확률","handmade 3.1 확률변수","handmade 3.2 모집단·표본평균","handmade 경우의 수·확률 (예전 교육과정)","handmade 통계 (예전 교육과정)","ver1 1. 경우의 수","ver1 2. 확률","ver1 3. 통계"],"기하":["1.1 이차곡선 포물선","1.2 이차곡선 타원","1.3 이차곡선 쌍곡선","2. 이차곡선과 직선·접선","3.1 벡터와 벡터의 일차결합","3.2 위치벡터","3.3 벡터의 성분과 내적","3.5 평면벡터와 도형의 방정식","4.1 공간도형","4.2 정다면체","4.3 공간좌표","시발점 문제 모음","뉴런 기하 문제모음"],"수능 특별 과정":["Maximum 함수의 미분가능성","Maximum 함수의 미분가능성 (미적분)","Telescoping (공통)","Telescoping (미적분)","곡선의 볼록성","극대와 극소의 정의","역함수의 도입","역함수의 미분법","이진트리의 활용","절대부등식의 활용","점화식의 해법","합성함수의 극값","합성함수의 미분가능성","수열의 귀납적 정의"]};
+/* 문제은행 대분류 → 소분류 (수학과외 교재 확통·미적분·대수의 초급·중급 폴더 기준) */
+const BASE_CATS = {"확률과 통계":["초급 1. 경우의 수","초급 2. 확률","초급 3. 통계","중급 1. 경우의 수","중급 경우의 수 추가","중급 2. 확률","중급 3. 통계"],"미적분":["초급 1 함수의 극한과 연속","초급 2.1 미분계수와 미분가능성","초급 2.2 접선·증가감소·극대극소·최대최소","초급 2.3 다항함수와 위치·속도·가속도","초급 3.1 부정적분과 정적분","초급 3.2 정적분이 포함된 등식과 넓이","중급 1. 함수의 극한","중급 2. 미분(1)","중급 2. 미분(2)","중급 적분(1)","중급 적분(2)","중급 미분안","중급 적분안","중급 전범위1","중급 전범위2","중급 전범위3","중급 전범위4"],"대수":["초급 1. 지수·로그","초급 2.1 삼각함수","초급 2.2 사인·코사인법칙","초급 3 수열","초급 3.4 수열의 귀납적 정의","중급 1.1 지수","중급 2.3 삼각함수","중급 3 수열"]};
 let CATS = mergeCats([]);
 function mergeCats(bank) {
   const o = {}; for (const [c, subs] of Object.entries(BASE_CATS)) o[c] = [...subs];
@@ -513,7 +513,7 @@ function adminFrame() {
     <label style="margin-top:12px">문제 글 (선택)<textarea id="btext" rows="2" maxlength="600" placeholder="그림만으로 충분하면 비워도 돼요"></textarea></label>
     <div id="bbl"></div><div class="row"><button type="button" class="mini" data-bact="add">+ 빈칸 추가</button></div>
     <div class="row"><button class="pri" type="submit" id="bsave">문제 저장</button><button type="button" id="bcancel" data-bact="cancel" hidden>수정 취소</button><span class="note" id="bmsg" role="status"></span></div></form>
-    <div class="panel"><h2 style="margin-top:0">교재 문제 한꺼번에 넣기</h2><p class="note" style="margin-top:0">교재 한글 파일로 만든 개념 빈칸 객관식 문제를 문제은행에 넣어요. 이미 넣은 문제는 건너뛰어서 여러 번 눌러도 괜찮아요.</p><div class="row"><button type="button" class="pri" data-bact="import">교재 문제 가져오기</button><span class="note" id="bimsg" role="status"></span></div></div>
+    <div class="panel"><h2 style="margin-top:0">교재 문제 한꺼번에 넣기</h2><p class="note" style="margin-top:0">선생님으로 로그인하면 교재(확통·미적분·대수 초급·중급) 개념 빈칸 객관식 문제가 저절로 맞춰져요. 버튼은 다시 확인하고 싶을 때만 누르세요. 여러 번 눌러도 괜찮아요.</p><div class="row"><button type="button" class="pri" data-bact="import">교재 문제 가져오기</button><span class="note" id="bimsg" role="status"></span></div></div>
     <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 2문제가 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
     <h2>오늘 빈칸 퀴즈 결과</h2><ul class="adm" id="bkres"></ul>
     <h2>문제 목록</h2><div class="row" style="margin-top:0"><select id="bkfilter" style="width:auto"><option value="">전체</option>${cats.map(c => `<optgroup label="${c}"><option value="${c}">${c} 전체</option>${CATS[c].map(x => `<option value="${c}/${x}">${x}</option>`).join('')}</optgroup>`).join('')}</select></div><ul class="adm" id="bklist"></ul>`;
@@ -760,15 +760,23 @@ async function upPhotos(inp) {
   });
   refresh(true);
 }
-/* 선생님이 로그인하면 bank-data.json의 새 문제를 저절로 넣어요(버튼으로도 가능). 이미 있는 id는 건너뛰어요. */
+/* 선생님이 로그인하면 bank-data.json대로 문제은행을 맞춰요(버튼으로도 가능).
+   - resetBefore 이전에 만든 문제와, 파일에 없는 교재 문제(t_/u_)는 지워요. 그 뒤에 선생님이 직접 만든 문제는 남겨요.
+   - 파일의 문제 중 아직 없는 것만 넣어요. 여러 번 실행해도 결과가 같아요. */
 async function importBank(btn) {
   const auto = !btn, m = { set textContent(v) { const el = $('#bimsg'); if (el) el.textContent = v; } };
   if (btn) btn.disabled = true; m.textContent = '문제 파일 읽는 중…';
   try {
     const res = await fetch('./bank-data.json?v=' + Date.now(), { cache: 'no-store' }); if (!res.ok) throw new Error('bank-data.json 파일을 찾을 수 없어요.');
-    const data = await res.json(), have = new Set(S.bank.map(q => q.id));
-    const todo = (data.questions || []).filter(q => q.id && !have.has(q.id));
-    if (!todo.length) { if (auto) { m.textContent = ''; return; } m.textContent = `새로 넣을 문제가 없어요. (파일 ${(data.questions || []).length}문제 모두 이미 있어요)`; return; }
+    const data = await res.json(), qs = (data.questions || []).filter(q => q.id), keep = new Set(qs.map(q => q.id)), cut = +data.resetBefore || 0;
+    const gone = S.bank.filter(q => /^[tu]_/.test(q.id) ? !keep.has(q.id) : cut > 0 && (q.at || 0) < cut).map(q => q.id);
+    for (let i = 0; i < gone.length; i += 150) {
+      const b = writeBatch(db);
+      for (const id of gone.slice(i, i + 150)) { b.delete(doc(db, 'bank', id)); b.delete(doc(db, 'bankKeys', id)); b.delete(doc(db, 'bankImg', id)); }
+      await b.commit(); m.textContent = `예전 문제 ${Math.min(i + 150, gone.length)} / ${gone.length}개 지우는 중…`;
+    }
+    const goneSet = new Set(gone), have = new Set(S.bank.map(q => q.id).filter(id => !goneSet.has(id)));
+    const todo = qs.filter(q => !have.has(q.id));
     let done = 0; const base = Date.now();
     for (let i = 0; i < todo.length; i += 200) {
       const b = writeBatch(db);
@@ -778,8 +786,9 @@ async function importBank(btn) {
       });
       await b.commit(); done += Math.min(200, todo.length - i); m.textContent = `${done} / ${todo.length}문제 넣는 중…`;
     }
-    m.textContent = `${done}문제를 넣었어요.`;
-  } catch (e) { console.error(e); if (auto && /bank-data/.test(e.message)) { m.textContent = ''; return; } m.textContent = '넣기 실패: ' + (e.code || e.message || '알 수 없는 오류'); }
+    if (!gone.length && !done) { m.textContent = auto ? '' : `바꿀 것이 없어요. (파일 ${qs.length}문제 모두 이미 있어요)`; return; }
+    m.textContent = `${gone.length ? `예전 문제 ${gone.length}개를 지우고 ` : ''}${done}문제를 넣었어요.`;
+  } catch (e) { console.error(e); if (auto && /bank-data/.test(e.message)) { m.textContent = ''; return; } m.textContent = '문제은행 맞추기 실패: ' + (e.code || e.message || '알 수 없는 오류'); }
   finally { if (btn?.isConnected) btn.disabled = false; }
 }
 function goDay(d) { S.day = d; S.editing = null; S.replying = null; S.noteOpen = null; const fd = $('#fd'); if (fd) fd.value = d; refresh(); }
