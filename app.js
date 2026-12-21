@@ -245,7 +245,22 @@ function classTabHTML(rid, mode) {
 function wnOf(rid) { const o = {}; for (const s of S.subs) if (s.rid === rid) for (const [k, v] of Object.entries(s.wn || {})) if (!o[k] || (v.at || 0) > (o[k].at || 0)) o[k] = v; return o; }
 function wnxOf(rid) { const m = {}; for (const s of S.subs) if (s.rid === rid) for (const x of s.wnx || []) if (!m[x.id] || (x.at || 0) > (m[x.id].at || 0)) m[x.id] = x; return Object.values(m).sort((a, b) => (b.at || 0) - (a.at || 0)); }
 /* ---------- 빈칸 문제 은행 ---------- */
-const CATS = { '미적분': ['극한', '연속', '미분', '적분', '전범위'], '대수': ['지수', '로그함수', '삼각함수', '수열', '전범위'], '확률과 통계': ['경우의 수', '확률', '통계', '전범위'] };
+// 대분류·소분류: 교재 한글 파일(폴더·파일) 기준. 목록에 없는 분류를 가진 기존 문제는 아래 mergeCats가 '(기존)' 소분류로 붙여서 그대로 보여 줘요.
+/* 문제은행 대분류 → 소분류 (수학과외 교재 확통·미적분·대수의 초급·중급 폴더 기준) */
+const BASE_CATS = {"확률과 통계":["초급 1. 경우의 수","초급 2. 확률","초급 3. 통계","중급 1. 경우의 수","중급 경우의 수 추가","중급 2. 확률","중급 3. 통계"],"미적분":["초급 1 함수의 극한과 연속","초급 2.1 미분계수와 미분가능성","초급 2.2 접선·증가감소·극대극소·최대최소","초급 2.3 다항함수와 위치·속도·가속도","초급 3.1 부정적분과 정적분","초급 3.2 정적분이 포함된 등식과 넓이","중급 1. 함수의 극한","중급 2. 미분(1)","중급 2. 미분(2)","중급 적분(1)","중급 적분(2)","중급 미분안","중급 적분안","중급 전범위1","중급 전범위2","중급 전범위3","중급 전범위4"],"대수":["초급 1. 지수·로그","초급 2.1 삼각함수","초급 2.2 사인·코사인법칙","초급 3 수열","초급 3.4 수열의 귀납적 정의","중급 1.1 지수","중급 2.3 삼각함수","중급 3 수열"]};
+let CATS = mergeCats([]);
+function mergeCats(bank) {
+  const o = {}; for (const [c, subs] of Object.entries(BASE_CATS)) o[c] = [...subs];
+  for (const q of bank) { if (!q.cat || !q.sub) continue; if (!o[q.cat]) o[q.cat] = []; if (!o[q.cat].includes(q.sub)) o[q.cat].push(q.sub); }
+  if (!Object.keys(o).length) o['기타'] = ['전범위'];
+  return o;
+}
+/* 객관식(개념 빈칸) 문제: 문제 글에 ①~⑤로 시작하는 줄이 있으면 보기로 보여 줘요. */
+const MC_RE = /^\s*([①②③④⑤])\s*(.*)$/;
+function mcOf(q) { const lines = String(q?.text || '').split('\n'), opts = [], stem = [];
+  for (const l of lines) { const m = l.match(MC_RE); if (m) opts.push({ c: m[1], t: m[2] }); else stem.push(l); }
+  return opts.length >= 2 ? { stem: stem.join('\n').trim(), opts } : null; }
+const bShow = (q, v) => { const mc = mcOf(q), o = mc && mc.opts.find(x => x.c === String(v ?? '').trim()); return o ? `${o.c} ${o.t}` : String(v ?? ''); };
 const qday = () => ymd(new Date(Date.now() - 9 * 3600e3));
 const bkey = q => q.cat + '/' + q.sub;
 const attOf = (rid, qid) => S.batt.find(a => a.id === rid + '_' + qid);
@@ -255,8 +270,9 @@ async function loadBKey(id) { if (S.bkeys[id] !== undefined) return; S.bkeys[id]
 async function loadBImg(id) { if (S.bimg[id] !== undefined) return; S.bimg[id] = 'loading'; try { const x = await getDoc(doc(db, 'bankImg', id)); S.bimg[id] = x.exists() ? safeImg(x.data().data) || 'gone' : 'gone'; } catch { S.bimg[id] = 'gone'; } refresh(); }
 const bImgTag = (q, cls = 'bimg') => { if (!q.hasImg) return ''; const d = S.bimg[q.id]; if (d === undefined) loadBImg(q.id); return d && d !== 'loading' && d !== 'gone' ? `<img class="${cls}" src="${d}" alt="문제 그림">` : `<p class="note">${d === 'gone' ? '그림이 없어요' : '그림 불러오는 중…'}</p>`; };
 const bkeyOf = id => Array.isArray(S.bkeys[id]) ? S.bkeys[id] : null;
-/* 범위를 고르지 않은 학생은 문제은행 전체에서 출제 */
-const poolFor = r => { const range = new Set(r?.range || []); return range.size ? S.bank.filter(q => range.has(bkey(q))) : S.bank; };
+/* 범위를 안 골랐거나, 고른 범위에 문제가 하나도 없으면(예: 문제은행 분류가 바뀜) 문제은행 전체에서 출제 */
+const rangePool = r => { const range = new Set(r?.range || []); return S.bank.filter(q => range.has(bkey(q))); };
+const poolFor = r => { const p = rangePool(r); return p.length ? p : S.bank; };
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 async function ensureDaily() {
   if (S.view !== 'student' || !S.profile || !S.ld.bank || !S.ld.batt || !S.ld.bdaily) return;
@@ -279,13 +295,17 @@ async function ensureDaily() {
 function bqHTML(q, rid, day, mode, i) {
   const a = attOf(rid, q.id), done = (a?.hist || []).find(h => h.day === day), labels = q.labels || [''];
   let body;
+  const mc = mcOf(q);
   if (done) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
-    body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? '○ 다 맞았어요!' : '× 틀린 빈칸이 있어요'}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
-      return `${esc(l || `빈칸 ${j + 1}`)}: <b>${esc(done.ans?.[j] || '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(String(key[j]).split(',')[0])}</b>`) : ''}`; }).join('<br>')}</p>`; }
+    body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? (mc ? '○ 맞았어요!' : '○ 다 맞았어요!') : (mc ? '× 틀렸어요' : '× 틀린 빈칸이 있어요')}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
+      return `${esc(l || `빈칸 ${j + 1}`)}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
+  else if (mode === 'student' && mc) { const A = S.bans[q.id] || [];
+    body = `<div class="choices">${mc.opts.map(o => `<button type="button" class="full" data-bmc="${esc(q.id)}" data-v="${o.c}" aria-pressed="${A[0] === o.c}">${o.c} ${esc(o.t)}</button>`).join('')}</div><div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}">제출</button></div>`; }
   else if (mode === 'student') { const A = S.bans[q.id] || [];
     body = labels.map((l, j) => `<label class="bl"><span>${esc(l || `빈칸 ${j + 1}`)}</span><input id="bq_${esc(q.id)}_${j}" data-bq="${esc(q.id)}" data-bi="${j}" value="${esc(A[j] || '')}" autocomplete="off" placeholder="답"></label>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}">제출</button></div>`; }
   else body = '<p class="note">아직 안 풀었어요</p>';
-  return `<div class="qq"><h3>${i + 1}번 <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span></h3>${bImgTag(q)}${q.text ? `<p class="qt">${esc(q.text)}</p>` : ''}${body}</div>`;
+  const qtext = mc && !done && mode === 'student' ? mc.stem : q.text;
+  return `<div class="qq"><h3>${i + 1}번 <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span></h3>${bImgTag(q)}${qtext ? `<p class="qt">${esc(qtext)}</p>` : ''}${body}</div>`;
 }
 function dailyHTML(rid, mode) {
   const r = S.roster.find(x => x.id === rid); if (!poolFor(r).length && mode !== 'view') return '';
@@ -410,7 +430,7 @@ function wnTabHTML(rid, mode) {
   const left = items.filter(i => !i.ok).length, shown = S.wnAll ? items : items.filter(i => !i.ok);
   const card = it => { const editing = me && S.wnEdit === it.key, pics = it.t === 'x' ? ph['w_' + it.x.id] || [] : [];
     const head = it.t === 'b'
-      ? `<span class="src">빈칸 퀴즈 · ${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(it.w.q.text)}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)}: 내 답 <b>${esc(it.w.last.ans?.[j] || '(안 씀)')}</b> · 정답 <b>${esc(String(it.w.key[j]).split(',')[0])}</b>`).join('<br>')}</p>`
+      ? `<span class="src">빈칸 퀴즈 · ${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(it.w.q.text)}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)}: 내 답 <b>${esc(it.w.last.ans?.[j] ? bShow(it.w.q, it.w.last.ans[j]) : '(안 씀)')}</b> · 정답 <b>${esc(bShow(it.w.q, String(it.w.key[j]).split(',')[0]))}</b>`).join('<br>')}</p>`
       : it.t === 'q'
       ? `<span class="src">퀴즈 · ${esc(it.w.q.title)} · ${md(it.w.q.date)} · ${it.w.i + 1}번</span>${it.w.qq.t ? `<p class="qt">${esc(it.w.qq.t)}</p>` : ''}<p style="margin:6px 0 0">내 답: <b>${esc(showAns(it.w.qq, it.w.a))}</b> · 정답: <b>${esc(it.w.qq.type === 'mc' ? showAns(it.w.qq, it.w.key) : String(it.w.key).split(',')[0])}</b></p>`
       : `<span class="src">직접 추가 · ${clock(it.x.at)}</span><p class="qt"><b>${esc(it.x.title)}</b></p>${thumbs(pics, me)}`;
@@ -497,6 +517,7 @@ function adminFrame() {
     <label style="margin-top:12px">문제 글 (선택)<textarea id="btext" rows="2" maxlength="600" placeholder="그림만으로 충분하면 비워도 돼요"></textarea></label>
     <div id="bbl"></div><div class="row"><button type="button" class="mini" data-bact="add">+ 빈칸 추가</button></div>
     <div class="row"><button class="pri" type="submit" id="bsave">문제 저장</button><button type="button" id="bcancel" data-bact="cancel" hidden>수정 취소</button><span class="note" id="bmsg" role="status"></span></div></form>
+    <div class="panel"><h2 style="margin-top:0">교재 문제 한꺼번에 넣기</h2><p class="note" style="margin-top:0">선생님으로 로그인하면 교재(확통·미적분·대수 초급·중급) 개념 빈칸 객관식 문제가 저절로 맞춰져요. 버튼은 다시 확인하고 싶을 때만 누르세요. 여러 번 눌러도 괜찮아요.</p><div class="row"><button type="button" class="pri" data-bact="import">교재 문제 가져오기</button><span class="note" id="bimsg" role="status"></span></div></div>
     <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 2문제가 자동으로 나가요. 아무것도 체크하지 않으면 문제은행 전체에서 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
     <h2>오늘 빈칸 퀴즈 결과</h2><ul class="adm" id="bkres"></ul>
     <h2>문제 목록</h2><div class="row" style="margin-top:0"><select id="bkfilter" style="width:auto"><option value="">전체</option>${cats.map(c => `<optgroup label="${c}"><option value="${c}">${c} 전체</option>${CATS[c].map(x => `<option value="${c}/${x}">${x}</option>`).join('')}</optgroup>`).join('')}</select></div><ul class="adm" id="bklist"></ul>`;
@@ -546,7 +567,7 @@ function bankRefresh() {
   const all = S.bank.slice().sort((a, b) => (b.at || 0) - (a.at || 0)), f = S.bkf;
   const keep = { ...Object.fromEntries([...document.querySelectorAll('#bkrange details')].map(d => [d.dataset.rid, d.open])) };
   $('#bkrange').innerHTML = S.roster.length ? byName().map(r => { const set = new Set(r.range || []), n = S.bank.filter(q => set.has(bkey(q))).length;
-    return `<li data-rid="${esc(r.id)}"><details${keep[r.id] ? ' open' : ''} data-rid="${esc(r.id)}"><summary style="margin:0;color:var(--ink)"><b>${esc(r.name)}</b> <span class="note" style="margin:0">${set.size ? `${set.size}개 단원 · 문제 ${n}개` : `전체 범위 · 문제 ${S.bank.length}개`}</span></summary><div class="rng">${Object.entries(CATS).map(([c, subs]) => { const on = subs.filter(x => set.has(c + '/' + x)).length;
+    return `<li data-rid="${esc(r.id)}"><details${keep[r.id] ? ' open' : ''} data-rid="${esc(r.id)}"><summary style="margin:0;color:var(--ink)"><b>${esc(r.name)}</b> <span class="note" style="margin:0">${set.size && n ? `${set.size}개 단원 · 문제 ${n}개` : set.size ? `고른 범위에 문제가 없어서 전체 ${S.bank.length}문제에서 나가요 · 범위를 다시 골라 주세요` : `전체 범위 · 문제 ${S.bank.length}개`}</span></summary><div class="rng">${Object.entries(CATS).map(([c, subs]) => { const on = subs.filter(x => set.has(c + '/' + x)).length;
       return `<div class="rg"><label class="ck"><input type="checkbox" data-rc="${c}"${on === subs.length ? ' checked' : ''}${on && on < subs.length ? ' data-mixed="1"' : ''}><b>${c}</b></label>${subs.map(x => `<label class="ck"><input type="checkbox" data-rs="${c}/${x}"${set.has(c + '/' + x) ? ' checked' : ''}>${x}</label>`).join('')}</div>`; }).join('')}</div></details></li>`; }).join('') : '<p class="empty">먼저 학생을 추가해 주세요.</p>';
   document.querySelectorAll('[data-mixed]').forEach(el => { el.indeterminate = true; });
   const day = qday();
@@ -694,7 +715,8 @@ function startAdmin() {
   listen(collection(db, 'quizzes'), s => { S.quizzes = rows(s); refresh(); });
   listen(collection(db, 'quizKeys'), s => { for (const k of rows(s)) S.keys[k.id] = k.ans; refresh(); });
   listen(collection(db, 'quizSubs'), s => { S.qsubs = rows(s); refresh(); });
-  listen(collection(db, 'bank'), s => { S.bank = rows(s); refresh(); });
+  let autoImp = false;
+  listen(collection(db, 'bank'), s => { S.bank = rows(s); CATS = mergeCats(S.bank); refresh(); if (!autoImp && !s.metadata?.fromCache) { autoImp = true; importBank(null); } });
   listen(collection(db, 'bankKeys'), s => { for (const k of rows(s)) S.bkeys[k.id] = k.ans; refresh(); });
   listen(collection(db, 'battempts'), s => { S.batt = rows(s); refresh(); });
   listen(query(collection(db, 'bdaily'), where('day', '>=', shift(today(), -14))), s => { S.bdaily = rows(s); refresh(); });
@@ -710,7 +732,7 @@ function startMember(p) {
   listen(collection(db, 'quizzes'), s => { S.quizzes = rows(s); refresh(); });
   listen(query(collection(db, 'quizSubs'), where('rid', '==', p.rid)), s => { S.qsubs = rows(s); refresh(); });
   S.ld = {}; S.bkeys = {};
-  listen(collection(db, 'bank'), s => { S.bank = rows(s); S.ld.bank = true; refresh(); });
+  listen(collection(db, 'bank'), s => { S.bank = rows(s); CATS = mergeCats(S.bank); S.ld.bank = true; refresh(); });
   listen(query(collection(db, 'battempts'), where('rid', '==', p.rid)), s => { S.batt = rows(s); S.ld.batt = true; refresh(); });
   listen(query(collection(db, 'bdaily'), where('rid', '==', p.rid)), s => { S.bdaily = rows(s); S.ld.bdaily = true; refresh(); });
 }
@@ -742,6 +764,37 @@ async function upPhotos(inp) {
   });
   refresh(true);
 }
+/* 선생님이 로그인하면 bank-data.json대로 문제은행을 맞춰요(버튼으로도 가능).
+   - resetBefore 이전에 만든 문제와, 파일에 없는 교재 문제(t_/u_)는 지워요. 그 뒤에 선생님이 직접 만든 문제는 남겨요.
+   - 파일의 문제 중 아직 없는 것만 넣어요. 여러 번 실행해도 결과가 같아요. */
+async function importBank(btn) {
+  const auto = !btn, m = { set textContent(v) { const el = $('#bimsg'); if (el) el.textContent = v; } };
+  if (btn) btn.disabled = true; m.textContent = '문제 파일 읽는 중…';
+  try {
+    const res = await fetch('./bank-data.json?v=' + Date.now(), { cache: 'no-store' }); if (!res.ok) throw new Error('bank-data.json 파일을 찾을 수 없어요.');
+    const data = await res.json(), qs = (data.questions || []).filter(q => q.id), keep = new Set(qs.map(q => q.id)), cut = +data.resetBefore || 0;
+    const gone = S.bank.filter(q => /^[tu]_/.test(q.id) ? !keep.has(q.id) : cut > 0 && (q.at || 0) < cut).map(q => q.id);
+    for (let i = 0; i < gone.length; i += 150) {
+      const b = writeBatch(db);
+      for (const id of gone.slice(i, i + 150)) { b.delete(doc(db, 'bank', id)); b.delete(doc(db, 'bankKeys', id)); b.delete(doc(db, 'bankImg', id)); }
+      await b.commit(); m.textContent = `예전 문제 ${Math.min(i + 150, gone.length)} / ${gone.length}개 지우는 중…`;
+    }
+    const goneSet = new Set(gone), have = new Set(S.bank.map(q => q.id).filter(id => !goneSet.has(id)));
+    const todo = qs.filter(q => !have.has(q.id));
+    let done = 0; const base = Date.now();
+    for (let i = 0; i < todo.length; i += 200) {
+      const b = writeBatch(db);
+      todo.slice(i, i + 200).forEach((q, k) => {
+        b.set(doc(db, 'bank', q.id), { cat: q.cat, sub: q.sub, text: String(q.text).slice(0, 600), labels: (q.labels || ['정답']).map(x => String(x).slice(0, 20)), hasImg: false, at: base - (i + k) });
+        b.set(doc(db, 'bankKeys', q.id), { ans: q.ans.map(x => String(x).slice(0, 100)) });
+      });
+      await b.commit(); done += Math.min(200, todo.length - i); m.textContent = `${done} / ${todo.length}문제 넣는 중…`;
+    }
+    if (!gone.length && !done) { m.textContent = auto ? '' : `바꿀 것이 없어요. (파일 ${qs.length}문제 모두 이미 있어요)`; return; }
+    m.textContent = `${gone.length ? `예전 문제 ${gone.length}개를 지우고 ` : ''}${done}문제를 넣었어요.`;
+  } catch (e) { console.error(e); if (auto && /bank-data/.test(e.message)) { m.textContent = ''; return; } m.textContent = '문제은행 맞추기 실패: ' + (e.code || e.message || '알 수 없는 오류'); }
+  finally { if (btn?.isConnected) btn.disabled = false; }
+}
 function goDay(d) { S.day = d; S.editing = null; S.replying = null; S.noteOpen = null; const fd = $('#fd'); if (fd) fd.value = d; refresh(); }
 function pickChip(set, id) { if (id === 'all') { if (set.size === S.roster.length) set.clear(); else S.roster.forEach(r => set.add(r.id)); } else if (set.has(id)) set.delete(id); else set.add(id); adminRefresh(); }
 document.addEventListener('click', async e => {
@@ -759,6 +812,8 @@ document.addEventListener('click', async e => {
   if (t.dataset.bact === 'noimg') { S.bdraft.keep = false; S.bdraft.img = ''; $('#bprev').innerHTML = ''; $('#bimgin').value = ''; return; }
   if (t.dataset.qact === 'add') { syncDraft(); S.qdraft.push(newQ()); $('#qb').innerHTML = qBuilderHTML(); $('#qb .qcard:last-child textarea')?.focus(); return; }
   if (t.dataset.qact === 'del') { syncDraft(); S.qdraft.splice(+t.dataset.i, 1); $('#qb').innerHTML = qBuilderHTML(); return; }
+  if (t.dataset.bmc) { S.bans[t.dataset.bmc] = [t.dataset.v]; t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
+  if (t.dataset.bact === 'import') { importBank(t); return; }
   if (t.dataset.qa != null) {
     const A = S.qans[S.quiz] || (S.qans[S.quiz] = []); A[+t.dataset.qa] = t.dataset.v;
     t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); updLeft(); return;
