@@ -245,7 +245,22 @@ function classTabHTML(rid, mode) {
 function wnOf(rid) { const o = {}; for (const s of S.subs) if (s.rid === rid) for (const [k, v] of Object.entries(s.wn || {})) if (!o[k] || (v.at || 0) > (o[k].at || 0)) o[k] = v; return o; }
 function wnxOf(rid) { const m = {}; for (const s of S.subs) if (s.rid === rid) for (const x of s.wnx || []) if (!m[x.id] || (x.at || 0) > (m[x.id].at || 0)) m[x.id] = x; return Object.values(m).sort((a, b) => (b.at || 0) - (a.at || 0)); }
 /* ---------- 빈칸 문제 은행 ---------- */
-const CATS = { '미적분': ['극한', '연속', '미분', '적분', '전범위'], '대수': ['지수', '로그함수', '삼각함수', '수열', '전범위'], '확률과 통계': ['경우의 수', '확률', '통계', '전범위'] };
+// 대분류·소분류: 교재 한글 파일(폴더·파일) 기준. 목록에 없는 분류를 가진 기존 문제는 아래 mergeCats가 '(기존)' 소분류로 붙여서 그대로 보여 줘요.
+/* 문제은행 대분류 → 소분류 (수학과외 교재 한글파일 기준) */
+const BASE_CATS = {"공통수학1":["내분점·외분점","원의 방정식","이차방정식 근의 분리","이차함수 근의 분리","일차·이차 부등식과 연립","직선의 방정식","평행이동·대칭이동"],"공통수학2":["1. 집합","2. 명제","3. 함수","4. 유리·무리함수","5. 순열·조합"],"대수":["시작 1. 지수·로그","시작 2.1 삼각함수","시작 2.2 사인·코사인법칙","시작 3 수열","시작 3.4 수열의 귀납적 정의","중간 1.1 지수","중간 1.7 지수·로그 방부등식 심화","중간 2.3 삼각함수","중간 3 수열","중간 4 수열의 귀납적 정의","끝 1.1 지수","끝 3 삼각함수","끝 3 수열","외전 1.1 지수","지수 짜바리","지수함수 모의고사","handmade 1.1 지수","handmade 1.2 로그","handmade 1.3~4 지수·로그함수","handmade 1.5 지수·로그 활용","handmade 1.5 지수함수와 로그함수의 관계","handmade 1.6~7 지수·로그 방부등식","handmade 2.1~2 삼각함수 그래프·방부등식","handmade 2.3 사인·코사인법칙","handmade 3.1 등차수열","handmade 3.2 등비수열","handmade 3.2.5 등차·등비수열","handmade 3.3 시그마","handmade 3.4 수열의 귀납적 정의","handmade 수열 (내신용)","first 수학1 수열","상용로그","군수열·멱급수·계차수열","귀납법 일반항이 들어간 시그마"],"미적분":["시작 1 함수의 극한과 연속","시작 2.1 미분계수와 미분가능성","시작 2.2 접선·증가감소·극대극소·최대최소","시작 2.3 다항함수와 위치·속도·가속도","시작 3.1 부정적분과 정적분","시작 3.2 정적분이 포함된 등식과 넓이","중간 1. 함수의 극한","중간 2. 미분(1)","중간 2. 미분(2)","중간 적분(1)","중간 적분(2)","중간 미분안","중간 적분안","중간 전범위1","중간 전범위2","중간 전범위3","중간 전범위4","끝 1. 함수의 극한","끝 2. 미분(1)","끝 2. 미분(2)","끝 적분(1)","끝 적분(2)","마스터 적분"],"고급미적분":["1.1 수열의 극한","1.2 등비수열의 극한","1.3 급수","1.4 등비급수와 도형","2.1 삼각함수의 덧셈정리","2.2 지수·로그·삼각함수의 극한","2.3 도형의 극한과 지수·로그·삼각함수의 미분","3.1 몫·합성함수·로그 미분법","3.2 여러 가지 미분법","3.x 삼각함수의 미적분(교육과정 외)","4.1 접선·증가감소·극대극소","4.2 여러 가지 함수의 그래프","4.3 합성함수 해석","4.4 도함수의 활용","4.5 미분가능성","5.1 부정적분과 정적분","5.2 치환·유리·부분적분","5.3 정적분과 구분구적법","5.4 넓이와 부피","5.5 이동거리와 움직인 거리","최종 암기 사항","함수의 종류","역함수의 미분계수","미적분 문제 모음"],"확률과 통계":["시작 1. 경우의 수","시작 2. 확률","시작 3. 통계","중간 1. 경우의 수","중간 경우의 수 추가","중간 2. 확률","중간 3. 통계","handmade 1.1 수형도·경우의 수·순열·조합","handmade 1.2 중복순열·중복조합·원순열·같은 것이 있는 순열","handmade 2. 확률","handmade 3.1 확률변수","handmade 3.2 모집단·표본평균","handmade 경우의 수·확률 (예전 교육과정)","handmade 통계 (예전 교육과정)","ver1 1. 경우의 수","ver1 2. 확률","ver1 3. 통계"],"기하":["1.1 이차곡선 포물선","1.2 이차곡선 타원","1.3 이차곡선 쌍곡선","2. 이차곡선과 직선·접선","3.1 벡터와 벡터의 일차결합","3.2 위치벡터","3.3 벡터의 성분과 내적","3.5 평면벡터와 도형의 방정식","4.1 공간도형","4.2 정다면체","4.3 공간좌표","시발점 문제 모음","뉴런 기하 문제모음"],"수능 특별 과정":["Maximum 함수의 미분가능성","Maximum 함수의 미분가능성 (미적분)","Telescoping (공통)","Telescoping (미적분)","곡선의 볼록성","극대와 극소의 정의","역함수의 도입","역함수의 미분법","이진트리의 활용","절대부등식의 활용","점화식의 해법","합성함수의 극값","합성함수의 미분가능성","수열의 귀납적 정의"]};
+let CATS = mergeCats([]);
+function mergeCats(bank) {
+  const o = {}; for (const [c, subs] of Object.entries(BASE_CATS)) o[c] = [...subs];
+  for (const q of bank) { if (!q.cat || !q.sub) continue; if (!o[q.cat]) o[q.cat] = []; if (!o[q.cat].includes(q.sub)) o[q.cat].push(q.sub); }
+  if (!Object.keys(o).length) o['기타'] = ['전범위'];
+  return o;
+}
+/* 객관식(개념 빈칸) 문제: 문제 글에 ①~⑤로 시작하는 줄이 있으면 보기로 보여 줘요. */
+const MC_RE = /^\s*([①②③④⑤])\s*(.*)$/;
+function mcOf(q) { const lines = String(q?.text || '').split('\n'), opts = [], stem = [];
+  for (const l of lines) { const m = l.match(MC_RE); if (m) opts.push({ c: m[1], t: m[2] }); else stem.push(l); }
+  return opts.length >= 2 ? { stem: stem.join('\n').trim(), opts } : null; }
+const bShow = (q, v) => { const mc = mcOf(q), o = mc && mc.opts.find(x => x.c === String(v ?? '').trim()); return o ? `${o.c} ${o.t}` : String(v ?? ''); };
 const qday = () => ymd(new Date(Date.now() - 9 * 3600e3));
 const bkey = q => q.cat + '/' + q.sub;
 const attOf = (rid, qid) => S.batt.find(a => a.id === rid + '_' + qid);
@@ -276,13 +291,17 @@ async function ensureDaily() {
 function bqHTML(q, rid, day, mode, i) {
   const a = attOf(rid, q.id), done = (a?.hist || []).find(h => h.day === day), labels = q.labels || [''];
   let body;
+  const mc = mcOf(q);
   if (done) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
-    body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? '○ 다 맞았어요!' : '× 틀린 빈칸이 있어요'}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
-      return `${esc(l || `빈칸 ${j + 1}`)}: <b>${esc(done.ans?.[j] || '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(String(key[j]).split(',')[0])}</b>`) : ''}`; }).join('<br>')}</p>`; }
+    body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? (mc ? '○ 맞았어요!' : '○ 다 맞았어요!') : (mc ? '× 틀렸어요' : '× 틀린 빈칸이 있어요')}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
+      return `${esc(l || `빈칸 ${j + 1}`)}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
+  else if (mode === 'student' && mc) { const A = S.bans[q.id] || [];
+    body = `<div class="choices">${mc.opts.map(o => `<button type="button" class="full" data-bmc="${esc(q.id)}" data-v="${o.c}" aria-pressed="${A[0] === o.c}">${o.c} ${esc(o.t)}</button>`).join('')}</div><div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}">제출</button></div>`; }
   else if (mode === 'student') { const A = S.bans[q.id] || [];
     body = labels.map((l, j) => `<label class="bl"><span>${esc(l || `빈칸 ${j + 1}`)}</span><input id="bq_${esc(q.id)}_${j}" data-bq="${esc(q.id)}" data-bi="${j}" value="${esc(A[j] || '')}" autocomplete="off" placeholder="답"></label>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}">제출</button></div>`; }
   else body = '<p class="note">아직 안 풀었어요</p>';
-  return `<div class="qq"><h3>${i + 1}번 <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span></h3>${bImgTag(q)}${q.text ? `<p class="qt">${esc(q.text)}</p>` : ''}${body}</div>`;
+  const qtext = mc && !done && mode === 'student' ? mc.stem : q.text;
+  return `<div class="qq"><h3>${i + 1}번 <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span></h3>${bImgTag(q)}${qtext ? `<p class="qt">${esc(qtext)}</p>` : ''}${body}</div>`;
 }
 function dailyHTML(rid, mode) {
   const r = S.roster.find(x => x.id === rid); if (!(r?.range || []).length && mode !== 'view') return '';
@@ -407,7 +426,7 @@ function wnTabHTML(rid, mode) {
   const left = items.filter(i => !i.ok).length, shown = S.wnAll ? items : items.filter(i => !i.ok);
   const card = it => { const editing = me && S.wnEdit === it.key, pics = it.t === 'x' ? ph['w_' + it.x.id] || [] : [];
     const head = it.t === 'b'
-      ? `<span class="src">빈칸 퀴즈 · ${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(it.w.q.text)}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)}: 내 답 <b>${esc(it.w.last.ans?.[j] || '(안 씀)')}</b> · 정답 <b>${esc(String(it.w.key[j]).split(',')[0])}</b>`).join('<br>')}</p>`
+      ? `<span class="src">빈칸 퀴즈 · ${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(it.w.q.text)}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)}: 내 답 <b>${esc(it.w.last.ans?.[j] ? bShow(it.w.q, it.w.last.ans[j]) : '(안 씀)')}</b> · 정답 <b>${esc(bShow(it.w.q, String(it.w.key[j]).split(',')[0]))}</b>`).join('<br>')}</p>`
       : it.t === 'q'
       ? `<span class="src">퀴즈 · ${esc(it.w.q.title)} · ${md(it.w.q.date)} · ${it.w.i + 1}번</span>${it.w.qq.t ? `<p class="qt">${esc(it.w.qq.t)}</p>` : ''}<p style="margin:6px 0 0">내 답: <b>${esc(showAns(it.w.qq, it.w.a))}</b> · 정답: <b>${esc(it.w.qq.type === 'mc' ? showAns(it.w.qq, it.w.key) : String(it.w.key).split(',')[0])}</b></p>`
       : `<span class="src">직접 추가 · ${clock(it.x.at)}</span><p class="qt"><b>${esc(it.x.title)}</b></p>${thumbs(pics, me)}`;
@@ -494,6 +513,7 @@ function adminFrame() {
     <label style="margin-top:12px">문제 글 (선택)<textarea id="btext" rows="2" maxlength="600" placeholder="그림만으로 충분하면 비워도 돼요"></textarea></label>
     <div id="bbl"></div><div class="row"><button type="button" class="mini" data-bact="add">+ 빈칸 추가</button></div>
     <div class="row"><button class="pri" type="submit" id="bsave">문제 저장</button><button type="button" id="bcancel" data-bact="cancel" hidden>수정 취소</button><span class="note" id="bmsg" role="status"></span></div></form>
+    <div class="panel"><h2 style="margin-top:0">교재 문제 한꺼번에 넣기</h2><p class="note" style="margin-top:0">교재 한글 파일로 만든 개념 빈칸 객관식 문제를 문제은행에 넣어요. 이미 넣은 문제는 건너뛰어서 여러 번 눌러도 괜찮아요.</p><div class="row"><button type="button" class="pri" data-bact="import">교재 문제 가져오기</button><span class="note" id="bimsg" role="status"></span></div></div>
     <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 2문제가 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
     <h2>오늘 빈칸 퀴즈 결과</h2><ul class="adm" id="bkres"></ul>
     <h2>문제 목록</h2><div class="row" style="margin-top:0"><select id="bkfilter" style="width:auto"><option value="">전체</option>${cats.map(c => `<optgroup label="${c}"><option value="${c}">${c} 전체</option>${CATS[c].map(x => `<option value="${c}/${x}">${x}</option>`).join('')}</optgroup>`).join('')}</select></div><ul class="adm" id="bklist"></ul>`;
@@ -691,7 +711,8 @@ function startAdmin() {
   listen(collection(db, 'quizzes'), s => { S.quizzes = rows(s); refresh(); });
   listen(collection(db, 'quizKeys'), s => { for (const k of rows(s)) S.keys[k.id] = k.ans; refresh(); });
   listen(collection(db, 'quizSubs'), s => { S.qsubs = rows(s); refresh(); });
-  listen(collection(db, 'bank'), s => { S.bank = rows(s); refresh(); });
+  let autoImp = false;
+  listen(collection(db, 'bank'), s => { S.bank = rows(s); CATS = mergeCats(S.bank); refresh(); if (!autoImp && !s.metadata?.fromCache) { autoImp = true; importBank(null); } });
   listen(collection(db, 'bankKeys'), s => { for (const k of rows(s)) S.bkeys[k.id] = k.ans; refresh(); });
   listen(collection(db, 'battempts'), s => { S.batt = rows(s); refresh(); });
   listen(query(collection(db, 'bdaily'), where('day', '>=', shift(today(), -14))), s => { S.bdaily = rows(s); refresh(); });
@@ -707,7 +728,7 @@ function startMember(p) {
   listen(collection(db, 'quizzes'), s => { S.quizzes = rows(s); refresh(); });
   listen(query(collection(db, 'quizSubs'), where('rid', '==', p.rid)), s => { S.qsubs = rows(s); refresh(); });
   S.ld = {}; S.bkeys = {};
-  listen(collection(db, 'bank'), s => { S.bank = rows(s); S.ld.bank = true; refresh(); });
+  listen(collection(db, 'bank'), s => { S.bank = rows(s); CATS = mergeCats(S.bank); S.ld.bank = true; refresh(); });
   listen(query(collection(db, 'battempts'), where('rid', '==', p.rid)), s => { S.batt = rows(s); S.ld.batt = true; refresh(); });
   listen(query(collection(db, 'bdaily'), where('rid', '==', p.rid)), s => { S.bdaily = rows(s); S.ld.bdaily = true; refresh(); });
 }
@@ -739,6 +760,28 @@ async function upPhotos(inp) {
   });
   refresh(true);
 }
+/* 선생님이 로그인하면 bank-data.json의 새 문제를 저절로 넣어요(버튼으로도 가능). 이미 있는 id는 건너뛰어요. */
+async function importBank(btn) {
+  const auto = !btn, m = { set textContent(v) { const el = $('#bimsg'); if (el) el.textContent = v; } };
+  if (btn) btn.disabled = true; m.textContent = '문제 파일 읽는 중…';
+  try {
+    const res = await fetch('./bank-data.json?v=' + Date.now(), { cache: 'no-store' }); if (!res.ok) throw new Error('bank-data.json 파일을 찾을 수 없어요.');
+    const data = await res.json(), have = new Set(S.bank.map(q => q.id));
+    const todo = (data.questions || []).filter(q => q.id && !have.has(q.id));
+    if (!todo.length) { if (auto) { m.textContent = ''; return; } m.textContent = `새로 넣을 문제가 없어요. (파일 ${(data.questions || []).length}문제 모두 이미 있어요)`; return; }
+    let done = 0; const base = Date.now();
+    for (let i = 0; i < todo.length; i += 200) {
+      const b = writeBatch(db);
+      todo.slice(i, i + 200).forEach((q, k) => {
+        b.set(doc(db, 'bank', q.id), { cat: q.cat, sub: q.sub, text: String(q.text).slice(0, 600), labels: (q.labels || ['정답']).map(x => String(x).slice(0, 20)), hasImg: false, at: base - (i + k) });
+        b.set(doc(db, 'bankKeys', q.id), { ans: q.ans.map(x => String(x).slice(0, 100)) });
+      });
+      await b.commit(); done += Math.min(200, todo.length - i); m.textContent = `${done} / ${todo.length}문제 넣는 중…`;
+    }
+    m.textContent = `${done}문제를 넣었어요.`;
+  } catch (e) { console.error(e); if (auto && /bank-data/.test(e.message)) { m.textContent = ''; return; } m.textContent = '넣기 실패: ' + (e.code || e.message || '알 수 없는 오류'); }
+  finally { if (btn?.isConnected) btn.disabled = false; }
+}
 function goDay(d) { S.day = d; S.editing = null; S.replying = null; S.noteOpen = null; const fd = $('#fd'); if (fd) fd.value = d; refresh(); }
 function pickChip(set, id) { if (id === 'all') { if (set.size === S.roster.length) set.clear(); else S.roster.forEach(r => set.add(r.id)); } else if (set.has(id)) set.delete(id); else set.add(id); adminRefresh(); }
 document.addEventListener('click', async e => {
@@ -756,6 +799,8 @@ document.addEventListener('click', async e => {
   if (t.dataset.bact === 'noimg') { S.bdraft.keep = false; S.bdraft.img = ''; $('#bprev').innerHTML = ''; $('#bimgin').value = ''; return; }
   if (t.dataset.qact === 'add') { syncDraft(); S.qdraft.push(newQ()); $('#qb').innerHTML = qBuilderHTML(); $('#qb .qcard:last-child textarea')?.focus(); return; }
   if (t.dataset.qact === 'del') { syncDraft(); S.qdraft.splice(+t.dataset.i, 1); $('#qb').innerHTML = qBuilderHTML(); return; }
+  if (t.dataset.bmc) { S.bans[t.dataset.bmc] = [t.dataset.v]; t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
+  if (t.dataset.bact === 'import') { importBank(t); return; }
   if (t.dataset.qa != null) {
     const A = S.qans[S.quiz] || (S.qans[S.quiz] = []); A[+t.dataset.qa] = t.dataset.v;
     t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); updLeft(); return;
