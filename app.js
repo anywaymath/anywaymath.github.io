@@ -765,7 +765,7 @@ async function upPhotos(inp) {
   refresh(true);
 }
 /* 선생님이 로그인하면 bank-data.json대로 문제은행을 맞춰요(버튼으로도 가능).
-   - resetBefore 이전에 만든 문제와, 파일에 없는 교재 문제(t_/u_)는 지워요. 그 뒤에 선생님이 직접 만든 문제는 남겨요.
+   - resetBefore 이전에 만든 문제와, 파일에 없는 교재 문제(t_/u_/v_)는 지워요. 그 뒤에 선생님이 직접 만든 문제는 남겨요.
    - 파일의 문제 중 아직 없는 것만 넣어요. 여러 번 실행해도 결과가 같아요. */
 async function importBank(btn) {
   const auto = !btn, m = { set textContent(v) { const el = $('#bimsg'); if (el) el.textContent = v; } };
@@ -773,7 +773,7 @@ async function importBank(btn) {
   try {
     const res = await fetch('./bank-data.json?v=' + Date.now(), { cache: 'no-store' }); if (!res.ok) throw new Error('bank-data.json 파일을 찾을 수 없어요.');
     const data = await res.json(), qs = (data.questions || []).filter(q => q.id), keep = new Set(qs.map(q => q.id)), cut = +data.resetBefore || 0;
-    const gone = S.bank.filter(q => /^[tu]_/.test(q.id) ? !keep.has(q.id) : cut > 0 && (q.at || 0) < cut).map(q => q.id);
+    const gone = S.bank.filter(q => /^[tuv]_/.test(q.id) ? !keep.has(q.id) : cut > 0 && (q.at || 0) < cut).map(q => q.id);
     for (let i = 0; i < gone.length; i += 150) {
       const b = writeBatch(db);
       for (const id of gone.slice(i, i + 150)) { b.delete(doc(db, 'bank', id)); b.delete(doc(db, 'bankKeys', id)); b.delete(doc(db, 'bankImg', id)); }
