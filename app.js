@@ -285,6 +285,8 @@ const bImgTag = (q, cls = 'bimg') => { if (!q.hasImg) return ''; const d = S.bim
 const bkeyOf = id => Array.isArray(S.bkeys[id]) ? S.bkeys[id] : null;
 /* 범위를 안 골랐거나, 고른 범위에 문제가 하나도 없으면(예: 문제은행 분류가 바뀜) 문제은행 전체에서 출제 */
 const rangePool = r => { const range = new Set(r?.range || []); return S.bank.filter(q => range.has(bkey(q))); };
+/* 학생별 하루 문제 수 (선생님이 정함, 기본 2개) */
+const QN_MAX = 10, qnOf = r => Math.min(QN_MAX, Math.max(1, Math.round(+r?.qn) || 2));
 const poolFor = r => { const p = rangePool(r); return p.length ? p : S.bank; };
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 async function ensureDaily() {
@@ -300,8 +302,8 @@ async function ensureDaily() {
     for (const q of pool) { const h = attOf(rid, q.id)?.hist || [], last = h[h.length - 1];
       if (!last) { pri.push(q); continue; }
       if (!bAllOk(bkeyOf(q.id), last.ans)) pri.push(q); else if ((pd(day) - pd(last.day)) / 864e5 > 4) later.push(q); else recent.push(q); }
-    // 문제가 모자라면 최근에 맞힌 문제로라도 채워서 매일 2문제를 맞춰요
-    const pick = [...shuffle(pri), ...shuffle(later), ...shuffle(recent)].slice(0, 2).map(q => q.id);
+    // 문제가 모자라면 최근에 맞힌 문제로라도 채워서 정해진 개수를 맞춰요
+    const pick = [...shuffle(pri), ...shuffle(later), ...shuffle(recent)].slice(0, qnOf(S.roster[0])).map(q => q.id);
     if (pick.length) await setDoc(doc(db, 'bdaily', id), { rid, day, qids: pick, at: Date.now() });
   } catch (e) { console.error(e); }
 }
@@ -536,7 +538,7 @@ function adminFrame() {
     <div id="bbl"></div><div class="row"><button type="button" class="mini" data-bact="add">+ 빈칸 추가</button></div>
     <div class="row"><button class="pri" type="submit" id="bsave">문제 저장</button><button type="button" id="bcancel" data-bact="cancel" hidden>수정 취소</button><span class="note" id="bmsg" role="status"></span></div></form>
     <div class="panel"><h2 style="margin-top:0">교재 문제 한꺼번에 넣기</h2><p class="note" style="margin-top:0">선생님으로 로그인하면 교재(확통·미적분·대수 초급·중급) 개념 빈칸 객관식 문제가 저절로 맞춰져요. 버튼은 다시 확인하고 싶을 때만 누르세요. 여러 번 눌러도 괜찮아요.</p><div class="row"><button type="button" class="pri" data-bact="import">교재 문제 가져오기</button><span class="note" id="bimsg" role="status"></span></div></div>
-    <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 2문제가 자동으로 나가요. 아무것도 체크하지 않으면 문제은행 전체에서 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
+    <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 정한 개수(기본 2문제)만큼 자동으로 나가요. 학생 이름을 눌러 하루 문제 수와 범위를 고르세요. 아무것도 체크하지 않으면 문제은행 전체에서 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
     <h2>오늘 빈칸 퀴즈 결과</h2><ul class="adm" id="bkres"></ul>
     <h2>문제 목록</h2><div class="row" style="margin-top:0"><select id="bkfilter" style="width:auto"><option value="">전체</option>${cats.map(c => `<optgroup label="${c}"><option value="${c}">${c} 전체</option>${CATS[c].map(x => `<option value="${c}/${x}">${x}</option>`).join('')}</optgroup>`).join('')}</select></div><ul class="adm" id="bklist"></ul>`;
     renderBlanks([{ l: '', a: '' }]);
@@ -585,7 +587,7 @@ function bankRefresh() {
   const all = S.bank.slice().sort((a, b) => (b.at || 0) - (a.at || 0)), f = S.bkf;
   const keep = { ...Object.fromEntries([...document.querySelectorAll('#bkrange details')].map(d => [d.dataset.rid, d.open])) };
   $('#bkrange').innerHTML = S.roster.length ? byName().map(r => { const set = new Set(r.range || []), n = S.bank.filter(q => set.has(bkey(q))).length;
-    return `<li data-rid="${esc(r.id)}"><details${keep[r.id] ? ' open' : ''} data-rid="${esc(r.id)}"><summary style="margin:0;color:var(--ink)"><b>${esc(r.name)}</b> <span class="note" style="margin:0">${set.size && n ? `${set.size}개 단원 · 문제 ${n}개` : set.size ? `고른 범위에 문제가 없어서 전체 ${S.bank.length}문제에서 나가요 · 범위를 다시 골라 주세요` : `전체 범위 · 문제 ${S.bank.length}개`}</span></summary><div class="rng">${Object.entries(CATS).map(([c, subs]) => { const on = subs.filter(x => set.has(c + '/' + x)).length;
+    return `<li data-rid="${esc(r.id)}"><details${keep[r.id] ? ' open' : ''} data-rid="${esc(r.id)}"><summary style="margin:0;color:var(--ink)"><b>${esc(r.name)}</b> <span class="note" style="margin:0">하루 ${qnOf(r)}문제 · ${set.size && n ? `${set.size}개 단원 · 문제 ${n}개` : set.size ? `고른 범위에 문제가 없어서 전체 ${S.bank.length}문제에서 나가요 · 범위를 다시 골라 주세요` : `전체 범위 · 문제 ${S.bank.length}개`}</span></summary><div class="rng"><label class="ck" style="margin-bottom:8px"><b>하루 문제 수</b> <select data-qn style="width:auto">${Array.from({ length: QN_MAX }, (_, i) => i + 1).map(k => `<option value="${k}"${k === qnOf(r) ? ' selected' : ''}>${k}개</option>`).join('')}</select></label>${Object.entries(CATS).map(([c, subs]) => { const on = subs.filter(x => set.has(c + '/' + x)).length;
       return `<div class="rg"><label class="ck"><input type="checkbox" data-rc="${c}"${on === subs.length ? ' checked' : ''}${on && on < subs.length ? ' data-mixed="1"' : ''}><b>${c}</b></label>${subs.map(x => `<label class="ck"><input type="checkbox" data-rs="${c}/${x}"${set.has(c + '/' + x) ? ' checked' : ''}>${x}</label>`).join('')}</div>`; }).join('')}</div></details></li>`; }).join('') : '<p class="empty">먼저 학생을 추가해 주세요.</p>';
   document.querySelectorAll('[data-mixed]').forEach(el => { el.indeterminate = true; });
   const day = qday();
@@ -999,6 +1001,8 @@ document.addEventListener('change', async e => {
   if (e.target.id === 'bkfilter') { S.bkf = e.target.value; bankRefresh(); return; }
   if (e.target.id === 'bimgin') { const f = e.target.files?.[0]; if (!f) return; $('#bprev').innerHTML = '<p class="note">그림 줄이는 중…</p>';
     try { S.bdraft.img = await shrink(f, 1600, 0.85, 700000); S.bdraft.keep = false; $('#bprev').innerHTML = `<img class="bimg" src="${S.bdraft.img}" alt="미리보기"><button type="button" class="mini" data-bact="noimg">그림 빼기</button>`; } catch { $('#bprev').innerHTML = '<p class="err">그림을 열 수 없어요.</p>'; } return; }
+  if (e.target.dataset?.qn !== undefined) { const r = S.roster.find(x => x.id === e.target.closest('li[data-rid]')?.dataset.rid); if (!r) return;
+    save(() => updateDoc(doc(db, 'roster', r.id), { qn: qnOf({ qn: e.target.value }) })); return; }
   if (e.target.dataset?.rc || e.target.dataset?.rs) {
     const li = e.target.closest('li[data-rid]'), r = S.roster.find(x => x.id === li?.dataset.rid); if (!r) return;
     const set = new Set(r.range || []);
