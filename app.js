@@ -50,6 +50,11 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .choices button.full{width:100%;text-align:left;font-size:16px}
 .choices button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
 .mo{color:var(--ok);font-weight:700}.mx{color:var(--red);font-weight:700}
+.tfi{padding:12px 0;border-top:1px dashed var(--line)}
+.tfi:first-of-type{border-top:0}
+.tfi .tft{margin:0 0 8px;line-height:1.7}
+.tfi .choices button{flex:1;min-width:0;font-size:17px}
+.tfi .tfr{margin:0;font-size:15px}
 .score{font-family:Jua,sans-serif;font-size:44px;line-height:1}
 .qrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .qrow .sp{margin-left:auto;display:flex;gap:6px}
@@ -260,6 +265,14 @@ const MC_RE = /^\s*([①②③④⑤])\s*(.*)$/;
 function mcOf(q) { const lines = String(q?.text || '').split('\n'), opts = [], stem = [];
   for (const l of lines) { const m = l.match(MC_RE); if (m) opts.push({ c: m[1], t: m[2] }); else stem.push(l); }
   return opts.length >= 2 ? { stem: stem.join('\n').trim(), opts } : null; }
+/* 참·거짓 문제: 글이 [참·거짓]으로 시작하고 'ㄱ. …' 줄이 빈칸 수만큼 있으면 보기마다 참/거짓 버튼으로 풀어요. */
+const TF_RE = /^\s*([ㄱ-ㅎ])\.\s*(.*)$/;
+function tfOf(q) { const text = String(q?.text || ''); if (!/^\s*\[참·거짓\]/.test(text)) return null;
+  const items = [], stem = [];
+  for (const l of text.split('\n')) { const m = l.match(TF_RE); if (m) items.push({ c: m[1], t: m[2] }); else stem.push(l); }
+  return items.length && items.length === (q.labels || []).length ? { stem: stem.join('\n').replace(/^\s*\[참·거짓\]\s*/, '').trim(), items } : null; }
+/* 보기 사이를 한 줄씩 띄워서 보여 줘요(선생님 화면·오답 노트) */
+const bText = q => tfOf(q) ? String(q.text).replace(/\n(?=\s*[ㄱ-ㅎ]\.)/g, '\n\n') : String(q?.text || '');
 const bShow = (q, v) => { const mc = mcOf(q), o = mc && mc.opts.find(x => x.c === String(v ?? '').trim()); return o ? `${o.c} ${o.t}` : String(v ?? ''); };
 const qday = () => ymd(new Date(Date.now() - 9 * 3600e3));
 const bkey = q => q.cat + '/' + q.sub;
@@ -295,16 +308,21 @@ async function ensureDaily() {
 function bqHTML(q, rid, day, mode, i) {
   const a = attOf(rid, q.id), done = (a?.hist || []).find(h => h.day === day), labels = q.labels || [''];
   let body;
-  const mc = mcOf(q);
-  if (done) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
+  const mc = mcOf(q), tf = tfOf(q);
+  if (done && tf) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
+    body = `${key ? `<p class="bres"><span class="${all ? 'mo' : 'mx'}">${all ? '○ 다 맞았어요!' : '× 틀린 보기가 있어요'}</span></p>` : ''}${tf.items.map((it, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
+      return `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><p class="tfr">내 답 <b>${esc(done.ans?.[j] || '(안 고름)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(String(key[j]).split(',')[0])}</b>`) : ''}</p></div>`; }).join('')}`; }
+  else if (done) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
     body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? (mc ? '○ 맞았어요!' : '○ 다 맞았어요!') : (mc ? '× 틀렸어요' : '× 틀린 빈칸이 있어요')}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
       return `${esc(l || `빈칸 ${j + 1}`)}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
+  else if (mode === 'student' && tf) { const A = S.bans[q.id] || [];
+    body = tf.items.map((it, j) => `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><div class="choices">${['참', '거짓'].map(v => `<button type="button" data-btf="${esc(q.id)}" data-bi="${j}" data-v="${v}" aria-pressed="${A[j] === v}">${v}</button>`).join('')}</div></div>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}">전체 제출</button></div>`; }
   else if (mode === 'student' && mc) { const A = S.bans[q.id] || [];
     body = `<div class="choices">${mc.opts.map(o => `<button type="button" class="full" data-bmc="${esc(q.id)}" data-v="${o.c}" aria-pressed="${A[0] === o.c}">${o.c} ${esc(o.t)}</button>`).join('')}</div><div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}">제출</button></div>`; }
   else if (mode === 'student') { const A = S.bans[q.id] || [];
     body = labels.map((l, j) => `<label class="bl"><span>${esc(l || `빈칸 ${j + 1}`)}</span><input id="bq_${esc(q.id)}_${j}" data-bq="${esc(q.id)}" data-bi="${j}" value="${esc(A[j] || '')}" autocomplete="off" placeholder="답"></label>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}">제출</button></div>`; }
   else body = '<p class="note">아직 안 풀었어요</p>';
-  const qtext = mc && !done && mode === 'student' ? mc.stem : q.text;
+  const qtext = tf && (done || mode === 'student') ? tf.stem : mc && !done && mode === 'student' ? mc.stem : bText(q);
   return `<div class="qq"><h3>${i + 1}번 <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span></h3>${bImgTag(q)}${qtext ? `<p class="qt">${esc(qtext)}</p>` : ''}${body}</div>`;
 }
 function dailyHTML(rid, mode) {
@@ -430,7 +448,7 @@ function wnTabHTML(rid, mode) {
   const left = items.filter(i => !i.ok).length, shown = S.wnAll ? items : items.filter(i => !i.ok);
   const card = it => { const editing = me && S.wnEdit === it.key, pics = it.t === 'x' ? ph['w_' + it.x.id] || [] : [];
     const head = it.t === 'b'
-      ? `<span class="src">빈칸 퀴즈 · ${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(it.w.q.text)}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)}: 내 답 <b>${esc(it.w.last.ans?.[j] ? bShow(it.w.q, it.w.last.ans[j]) : '(안 씀)')}</b> · 정답 <b>${esc(bShow(it.w.q, String(it.w.key[j]).split(',')[0]))}</b>`).join('<br>')}</p>`
+      ? `<span class="src">빈칸 퀴즈 · ${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(bText(it.w.q))}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)}: 내 답 <b>${esc(it.w.last.ans?.[j] ? bShow(it.w.q, it.w.last.ans[j]) : '(안 씀)')}</b> · 정답 <b>${esc(bShow(it.w.q, String(it.w.key[j]).split(',')[0]))}</b>`).join('<br>')}</p>`
       : it.t === 'q'
       ? `<span class="src">퀴즈 · ${esc(it.w.q.title)} · ${md(it.w.q.date)} · ${it.w.i + 1}번</span>${it.w.qq.t ? `<p class="qt">${esc(it.w.qq.t)}</p>` : ''}<p style="margin:6px 0 0">내 답: <b>${esc(showAns(it.w.qq, it.w.a))}</b> · 정답: <b>${esc(it.w.qq.type === 'mc' ? showAns(it.w.qq, it.w.key) : String(it.w.key).split(',')[0])}</b></p>`
       : `<span class="src">직접 추가 · ${clock(it.x.at)}</span><p class="qt"><b>${esc(it.x.title)}</b></p>${thumbs(pics, me)}`;
@@ -579,7 +597,7 @@ function bankRefresh() {
   const list = all.filter(q => !f || (f.includes('/') ? bkey(q) === f : q.cat === f));
   $('#bklist').innerHTML = list.length ? list.map(q => { const key = bkeyOf(q.id) || [], tries = S.batt.flatMap(a => a.qid === q.id ? a.hist || [] : []), ok = tries.filter(h => bAllOk(key, h.ans)).length;
     return `<li><div class="bkit">${q.hasImg ? bImgTag(q, 'bthumb') : ''}<div class="bb"><div class="ah"><span class="src">${esc(q.cat)} · ${esc(q.sub)}</span><span class="sp"><button class="mini" data-bact="edit" data-id="${esc(q.id)}"${S.bedit === q.id ? ' aria-pressed="true"' : ''}>${S.bedit === q.id ? '수정 중' : '수정'}</button> <button class="mini danger" data-act="bdel" data-id="${esc(q.id)}">삭제</button></span></div>
-    ${q.text ? `<p class="qt" style="margin:4px 0">${esc(q.text)}</p>` : ''}<p class="meta">정답: ${(q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)} <b>${esc(key[j] ?? '')}</b>`).join(' · ')}</p>
+    ${q.text ? `<p class="qt" style="margin:4px 0">${esc(bText(q))}</p>` : ''}<p class="meta">정답: ${(q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)} <b>${esc(key[j] ?? '')}</b>`).join(' · ')}</p>
     <p class="meta">${tries.length ? `푼 횟수 ${tries.length}번 · 정답률 ${Math.round(ok / tries.length * 100)}%` : '아직 아무도 안 풀었어요'}</p></div></div></li>`; }).join('') : `<p class="empty">${S.bank.length ? '이 분류에는 문제가 없어요.' : '아직 넣은 문제가 없어요. 위에서 첫 문제를 넣어 보세요.'}</p>`;
 }
 function classHTML() {
@@ -812,6 +830,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.bact === 'noimg') { S.bdraft.keep = false; S.bdraft.img = ''; $('#bprev').innerHTML = ''; $('#bimgin').value = ''; return; }
   if (t.dataset.qact === 'add') { syncDraft(); S.qdraft.push(newQ()); $('#qb').innerHTML = qBuilderHTML(); $('#qb .qcard:last-child textarea')?.focus(); return; }
   if (t.dataset.qact === 'del') { syncDraft(); S.qdraft.splice(+t.dataset.i, 1); $('#qb').innerHTML = qBuilderHTML(); return; }
+  if (t.dataset.btf) { (S.bans[t.dataset.btf] || (S.bans[t.dataset.btf] = []))[+t.dataset.bi] = t.dataset.v; t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
   if (t.dataset.bmc) { S.bans[t.dataset.bmc] = [t.dataset.v]; t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
   if (t.dataset.bact === 'import') { importBank(t); return; }
   if (t.dataset.qa != null) {
@@ -894,7 +913,7 @@ document.addEventListener('click', async e => {
     arm(t, async () => { const rid = S.profile.rid, day = qday(), cur = attOf(rid, id);
       const hist = [...(cur?.hist || []).filter(h => h.day !== day), { day, ans: labels.map((_, j) => String(A[j] || '').trim().slice(0, 100)), at: Date.now() }].slice(-30);
       if (await save(() => setDoc(doc(db, 'battempts', rid + '_' + id), { rid, qid: id, hist }), t)) { delete S.bkeys[id]; delete S.bans[id]; refresh(true); } },
-      left ? `빈칸 ${left}개가 비었어요. 그래도 제출하려면 한 번 더` : '한 번 더 누르면 제출');
+      left ? (tfOf(q) ? `안 고른 보기가 ${left}개 있어요. 그래도 제출하려면 한 번 더` : `빈칸 ${left}개가 비었어요. 그래도 제출하려면 한 번 더`) : '한 번 더 누르면 제출');
   }
   else if (a === 'bdel') arm(t, () => save(async () => { const b = writeBatch(db); b.delete(doc(db, 'bank', id)); b.delete(doc(db, 'bankImg', id)); b.delete(doc(db, 'bankKeys', id)); await b.commit(); if (S.bedit === id && $('#bkf')) bankForm(null); }));
   else if (a === 'wnadd') { S.wnAdd = !S.wnAdd; refresh(true); $('#wxt')?.focus(); }
