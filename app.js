@@ -292,7 +292,10 @@ const setKey = d => d.set || '';
 const hOf = (rid, qid, d) => (attOf(rid, qid)?.hist || []).find(h => h.day === d.day && (h.set || '') === setKey(d));
 const setLeft = (rid, d) => (d.qids || []).filter(id => S.bank.some(q => q.id === id) && !hOf(rid, id, d)).length;
 /* 학생 화면에 보이는 묶음: 오늘(9시 기준) 나온 묶음 + 선생님이 낸 묶음 중 아직 다 안 푼 것 */
-const openSets = rid => S.bdaily.filter(d => d.rid === rid && (d.day === qday() || (d.set && setLeft(rid, d) > 0))).sort((a, b) => (b.at || 0) - (a.at || 0));
+/* 선생님이 바로 낸 묶음은 학생 명단(roster) 문서의 psets에 저장해요 (보안 규칙상 선생님이 bdaily에 쓸 수 없어서). */
+const psetsOf = r => (r?.psets || []).map(p => ({ ...p, rid: r.id, id: r.id + '_' + p.day + '_' + p.set }));
+const allSets = () => [...S.bdaily, ...S.roster.flatMap(psetsOf)];
+const openSets = rid => allSets().filter(d => d.rid === rid && (d.day === qday() || (d.set && setLeft(rid, d) > 0))).sort((a, b) => (b.at || 0) - (a.at || 0));
 const autoOn = r => !!r && r.auto !== false;
 const hmTxt = at => { const t = new Date(at), h = t.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(t.getMinutes()).padStart(2, '0')}`; };
 const setTitle = d => d.set ? `${md(ymd(new Date(d.at || Date.now())))} ${hmTxt(d.at || Date.now())}` : '아침 9시';
@@ -329,7 +332,9 @@ async function pushNow(btn) {
     for (const rid of ids) { const r = S.roster.find(x => x.id === rid);
       const pick = await pickQs(rid, r, n, day, new Set(openSets(rid).flatMap(d => d.qids || [])));
       if (!pick.length) { none.push(r.name); continue; }
-      await setDoc(doc(db, 'bdaily', rid + '_' + day + '_' + set), { rid, day, qids: pick, at, set, manual: true }); sent.push(r.name); }
+      // 2주 넘은 묶음은 다 풀었으면 정리하고, 최근 30묶음까지만 남겨요
+      const keep = (r.psets || []).filter(p => shift(p.day, 14) >= day || setLeft(rid, { ...p, rid }) > 0).slice(-29);
+      await updateDoc(doc(db, 'roster', rid), { psets: [...keep, { day, set, qids: pick, at }] }); sent.push(r.name); }
     m.textContent = (sent.length ? `${sent.join(', ')}에게 ${n}문제씩 냈어요.` : '') + (none.length ? ` ${none.join(', ')}: 낼 문제가 없어요.` : '');
   } catch (e) { m.textContent = ''; fail(e); } finally { btn.disabled = false; }
 }
@@ -949,7 +954,7 @@ document.addEventListener('click', async e => {
   else if (a === 'bsub') {
     const q = S.bank.find(x => x.id === id); if (!q || !S.profile) return;
     const A = S.bans[id] || [], labels = q.labels || [''], left = labels.filter((_, j) => !String(A[j] || '').trim()).length;
-    const d = S.bdaily.find(x => x.id === t.dataset.set); if (!d) return;
+    const d = allSets().find(x => x.id === t.dataset.set); if (!d) return;
     arm(t, async () => { const rid = S.profile.rid, day = d.day, set = setKey(d), cur = attOf(rid, id);
       const hist = [...(cur?.hist || []).filter(h => !(h.day === day && (h.set || '') === set)), { day, ...(set ? { set } : {}), ans: labels.map((_, j) => String(A[j] || '').trim().slice(0, 100)), at: Date.now() }].slice(-30);
       if (await save(() => setDoc(doc(db, 'battempts', rid + '_' + id), { rid, qid: id, hist }), t)) { delete S.bkeys[id]; delete S.bans[id]; refresh(true); } },
