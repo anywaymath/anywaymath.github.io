@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="숙제">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f7f6f1,#121419);--card:light-dark(#fff,#1c1f27);--ink:light-dark(#1b1c22,#eceef4);--mute:light-dark(#5d6170,#a6abbb);--line:light-dark(#e2e4ec,#2c303c);--blue:light-dark(#2440c9,#93a6ff);--band:light-dark(#2440c9,#18245e);--yel:#ffd23f;--red:light-dark(#cf2f37,#ff7c82);--ok:light-dark(#1d8048,#62d597)}
 *{box-sizing:border-box;min-width:0}
@@ -127,6 +128,7 @@ legend{font-size:14px;color:var(--mute);font-weight:500;margin-bottom:6px;paddin
 .wd.on{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
 .setup ol{padding-left:1.2em}.setup code{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 @media(max-width:600px){.hw{grid-template-columns:auto minmax(0,1fr)}.due{grid-column:2;text-align:left}.dd{display:inline;margin-right:6px}.hero{gap:16px}.ring{width:116px;height:116px}}
+.katex{font-size:1.08em}.choices .katex,.bres .katex{white-space:nowrap}
 </style></head><body>
 <header class="top"><div class="wrap">
   <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="5" y="3" width="24" height="28" rx="4" fill="#fff"/><path d="M10 11h14M10 17h14M10 23h9" stroke="#2440c9" stroke-width="2.4" stroke-linecap="round"/><rect x="21" y="19" width="10" height="10" rx="3" fill="#ffd23f"/><path d="m23.5 24 2 2 3.5-4" stroke="#1b1c22" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span id="appname">숙제 알림장</span></div>
@@ -134,6 +136,25 @@ legend{font-size:14px;color:var(--mute);font-weight:500;margin-bottom:6px;paddin
 </div></header>
 <div class="tip" id="iostip" hidden><div class="wrap"><span>아이폰: 아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요.</span><button id="iosx">닫기</button></div></div>
 <main class="wrap" id="app"><p class="empty">불러오는 중…</p></main>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+<script>
+/* 문제 글 속 \( … \) 수식을 보기 좋게 그려요. 화면이 바뀔 때마다 새로 생긴 수식만 그려요. */
+(function () {
+  let queued = false;
+  const opts = { childList: true, subtree: true, characterData: true };
+  const obs = new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(draw); } });
+  function draw() {
+    queued = false;
+    if (!window.renderMathInElement) return;
+    obs.disconnect();
+    try { renderMathInElement(document.body, { delimiters: [{ left: '\\(', right: '\\)', display: false }], throwOnError: false, ignoredClasses: ['katex'] }); } catch (e) { console.error(e); }
+    obs.observe(document.body, opts);
+  }
+  document.addEventListener('DOMContentLoaded', () => obs.observe(document.body, opts));
+  window.addEventListener('load', draw);
+})();
+</script>
 <script src="config.js"></script>
 <script type="module" src="app.js"></script>
 </body></html>
