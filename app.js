@@ -162,7 +162,7 @@ const db = getFirestore(fb);
 /* ---------- 상태 ---------- */
 const newQ = () => ({ type: 'mc', t: '', opts: ['', '', '', '', ''], ans: '', key: '' });
 const S = { user: null, profile: null, view: null, tab: 'ov', prev: '', pick: 'student', day: today(), sel: new Set(), qsel: new Set(), editing: null, replying: null, noteOpen: null,
-  hw: [], roster: [], people: {}, subs: [], quizzes: [], qsubs: [], keys: {}, quiz: null, qans: {}, qdraft: [newQ()], pics: {}, ovEnd: today(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', bdraft: { img: '', n: 1 }, bedit: null, unsub: [] };
+  hw: [], roster: [], people: {}, subs: [], quizzes: [], qsubs: [], keys: {}, quiz: null, qans: {}, qdraft: [newQ()], pics: {}, ovEnd: today(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', bdraft: { img: '', n: 1 }, bedit: null, bsel: new Set(), unsub: [] };
 const stopAll = () => { S.unsub.forEach(f => f()); S.unsub = []; };
 const rows = snap => snap.docs.map(d => ({ ...d.data(), id: d.id }));
 const byName = () => [...S.roster].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
@@ -287,26 +287,54 @@ const bkeyOf = id => Array.isArray(S.bkeys[id]) ? S.bkeys[id] : null;
 const rangePool = r => { const range = new Set(r?.range || []); return S.bank.filter(q => range.has(bkey(q))); };
 const poolFor = r => { const p = rangePool(r); return p.length ? p : S.bank; };
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/* 한 번 낸 문제 묶음(bdaily 문서): 아침 자동 출제는 set이 없고, 선생님이 바로 낸 묶음은 set 값이 있어요. */
+const setKey = d => d.set || '';
+const hOf = (rid, qid, d) => (attOf(rid, qid)?.hist || []).find(h => h.day === d.day && (h.set || '') === setKey(d));
+const setLeft = (rid, d) => (d.qids || []).filter(id => S.bank.some(q => q.id === id) && !hOf(rid, id, d)).length;
+/* 학생 화면에 보이는 묶음: 오늘(9시 기준) 나온 묶음 + 선생님이 낸 묶음 중 아직 다 안 푼 것 */
+const openSets = rid => S.bdaily.filter(d => d.rid === rid && (d.day === qday() || (d.set && setLeft(rid, d) > 0))).sort((a, b) => (b.at || 0) - (a.at || 0));
+const autoOn = r => !!r && r.auto !== false;
+const hmTxt = at => { const t = new Date(at), h = t.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(t.getMinutes()).padStart(2, '0')}`; };
+const setTitle = d => d.set ? `${md(ymd(new Date(d.at || Date.now())))} ${hmTxt(d.at || Date.now())}` : '아침 9시';
+/* 안 푼 문제·틀린 문제 먼저, 맞힌 지 4일 안 된 문제는 나중에. skip에 든 문제(지금 풀고 있는 문제)는 빼요. */
+async function pickQs(rid, r, n, day, skip) {
+  const pool = poolFor(r).filter(q => !skip.has(q.id));
+  for (const q of pool) if (attOf(rid, q.id) && !bkeyOf(q.id)) { delete S.bkeys[q.id]; await loadBKey(q.id); }
+  const pri = [], later = [], recent = [];
+  for (const q of pool) { const h = attOf(rid, q.id)?.hist || [], last = h[h.length - 1];
+    if (!last) { pri.push(q); continue; }
+    if (!bAllOk(bkeyOf(q.id), last.ans)) pri.push(q); else if ((pd(day) - pd(last.day)) / 864e5 > 4) later.push(q); else recent.push(q); }
+  // 문제가 모자라면 최근에 맞힌 문제로라도 채워요
+  return [...shuffle(pri), ...shuffle(later), ...shuffle(recent)].slice(0, n).map(q => q.id);
+}
 async function ensureDaily() {
   if (S.view !== 'student' || !S.profile || !S.ld.bank || !S.ld.batt || !S.ld.bdaily) return;
   const rid = S.profile.rid, day = qday(), id = rid + '_' + day;
+  if (!autoOn(S.roster[0])) return; // 선생님이 아침 자동 출제를 꺼 둔 학생
   if (S.bdaily.some(d => d.id === id) || S.dailyBusy === id) return;
-  const pool = poolFor(S.roster[0]);
-  if (!pool.length) return;
+  if (!poolFor(S.roster[0]).length) return;
   S.dailyBusy = id;
   try {
-    for (const q of pool) if (attOf(rid, q.id) && !bkeyOf(q.id)) { delete S.bkeys[q.id]; await loadBKey(q.id); }
-    const pri = [], later = [], recent = [];
-    for (const q of pool) { const h = attOf(rid, q.id)?.hist || [], last = h[h.length - 1];
-      if (!last) { pri.push(q); continue; }
-      if (!bAllOk(bkeyOf(q.id), last.ans)) pri.push(q); else if ((pd(day) - pd(last.day)) / 864e5 > 4) later.push(q); else recent.push(q); }
-    // 문제가 모자라면 최근에 맞힌 문제로라도 채워서 매일 2문제를 맞춰요
-    const pick = [...shuffle(pri), ...shuffle(later), ...shuffle(recent)].slice(0, 2).map(q => q.id);
+    const pick = await pickQs(rid, S.roster[0], 2, day, new Set(openSets(rid).flatMap(d => d.qids || [])));
     if (pick.length) await setDoc(doc(db, 'bdaily', id), { rid, day, qids: pick, at: Date.now() });
   } catch (e) { console.error(e); }
 }
-function bqHTML(q, rid, day, mode, i) {
-  const a = attOf(rid, q.id), done = (a?.hist || []).find(h => h.day === day), labels = q.labels || [''];
+/* 선생님이 [지금 문제 내기]를 누르면 고른 학생마다 바로 새 묶음을 만들어요. */
+async function pushNow(btn) {
+  const m = $('#bpmsg'), ids = [...S.bsel].filter(id => S.roster.some(r => r.id === id)), n = Math.min(10, Math.max(1, +$('#bpn')?.value || 2));
+  if (!ids.length) { m.textContent = '받을 학생을 골라 주세요.'; return; }
+  btn.disabled = true; m.textContent = '문제 고르는 중…';
+  const day = qday(), at = Date.now(), set = 'm' + at.toString(36), sent = [], none = [];
+  try {
+    for (const rid of ids) { const r = S.roster.find(x => x.id === rid);
+      const pick = await pickQs(rid, r, n, day, new Set(openSets(rid).flatMap(d => d.qids || [])));
+      if (!pick.length) { none.push(r.name); continue; }
+      await setDoc(doc(db, 'bdaily', rid + '_' + day + '_' + set), { rid, day, qids: pick, at, set, manual: true }); sent.push(r.name); }
+    m.textContent = (sent.length ? `${sent.join(', ')}에게 ${n}문제씩 냈어요.` : '') + (none.length ? ` ${none.join(', ')}: 낼 문제가 없어요.` : '');
+  } catch (e) { m.textContent = ''; fail(e); } finally { btn.disabled = false; }
+}
+function bqHTML(q, rid, d, mode, i) {
+  const done = hOf(rid, q.id, d), labels = q.labels || [''], sk = ` data-set="${esc(d.id)}"`;
   let body;
   const mc = mcOf(q), tf = tfOf(q);
   if (done && tf) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
@@ -316,23 +344,23 @@ function bqHTML(q, rid, day, mode, i) {
     body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? (mc ? '○ 맞았어요!' : '○ 다 맞았어요!') : (mc ? '× 틀렸어요' : '× 틀린 빈칸이 있어요')}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
       return `${esc(l || `빈칸 ${j + 1}`)}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
   else if (mode === 'student' && tf) { const A = S.bans[q.id] || [];
-    body = tf.items.map((it, j) => `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><div class="choices">${['참', '거짓'].map(v => `<button type="button" data-btf="${esc(q.id)}" data-bi="${j}" data-v="${v}" aria-pressed="${A[j] === v}">${v}</button>`).join('')}</div></div>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}">전체 제출</button></div>`; }
+    body = tf.items.map((it, j) => `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><div class="choices">${['참', '거짓'].map(v => `<button type="button" data-btf="${esc(q.id)}" data-bi="${j}" data-v="${v}" aria-pressed="${A[j] === v}">${v}</button>`).join('')}</div></div>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>전체 제출</button></div>`; }
   else if (mode === 'student' && mc) { const A = S.bans[q.id] || [];
-    body = `<div class="choices">${mc.opts.map(o => `<button type="button" class="full" data-bmc="${esc(q.id)}" data-v="${o.c}" aria-pressed="${A[0] === o.c}">${o.c} ${esc(o.t)}</button>`).join('')}</div><div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}">제출</button></div>`; }
+    body = `<div class="choices">${mc.opts.map(o => `<button type="button" class="full" data-bmc="${esc(q.id)}" data-v="${o.c}" aria-pressed="${A[0] === o.c}">${o.c} ${esc(o.t)}</button>`).join('')}</div><div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>제출</button></div>`; }
   else if (mode === 'student') { const A = S.bans[q.id] || [];
-    body = labels.map((l, j) => `<label class="bl"><span>${esc(l || `빈칸 ${j + 1}`)}</span><input id="bq_${esc(q.id)}_${j}" data-bq="${esc(q.id)}" data-bi="${j}" value="${esc(A[j] || '')}" autocomplete="off" placeholder="답"></label>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}">제출</button></div>`; }
+    body = labels.map((l, j) => `<label class="bl"><span>${esc(l || `빈칸 ${j + 1}`)}</span><input id="bq_${esc(q.id)}_${j}" data-bq="${esc(q.id)}" data-bi="${j}" value="${esc(A[j] || '')}" autocomplete="off" placeholder="답"></label>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>제출</button></div>`; }
   else body = '<p class="note">아직 안 풀었어요</p>';
   const qtext = tf && (done || mode === 'student') ? tf.stem : mc && !done && mode === 'student' ? mc.stem : bText(q);
   return `<div class="qq"><h3>${i + 1}번 <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span></h3>${bImgTag(q)}${qtext ? `<p class="qt">${esc(qtext)}</p>` : ''}${body}</div>`;
 }
 function dailyHTML(rid, mode) {
-  const r = S.roster.find(x => x.id === rid); if (!poolFor(r).length && mode !== 'view') return '';
-  const day = qday(), d = S.bdaily.find(x => x.id === rid + '_' + day);
-  if (!d) return poolFor(r).length ? `<div class="panel"><h2 style="margin-top:0">오늘의 빈칸 퀴즈</h2><p class="note">${mode === 'student' ? '문제를 준비하고 있어요…' : '아직 오늘 문제를 열지 않았어요.'}</p></div>` : '';
-  const qs = (d.qids || []).map(id => S.bank.find(q => q.id === id)).filter(Boolean);
-  return `<div class="panel"><h2 style="margin-top:0">오늘의 빈칸 퀴즈</h2><p class="note" style="margin-top:0">매일 아침 9시에 새 문제가 나와요.</p>${qs.map((q, i) => bqHTML(q, rid, day, mode, i)).join('') || '<p class="note">문제가 지워졌어요.</p>'}</div>`;
+  const r = S.roster.find(x => x.id === rid), sets = openSets(rid), out = [];
+  if (!sets.some(d => !d.set) && autoOn(r) && poolFor(r).length) out.push(`<div class="panel"><h2 style="margin-top:0">오늘의 빈칸 퀴즈</h2><p class="note">${mode === 'student' ? '문제를 준비하고 있어요…' : '아직 오늘 문제를 열지 않았어요.'}</p></div>`);
+  for (const d of sets) { const qs = (d.qids || []).map(id => S.bank.find(q => q.id === id)).filter(Boolean);
+    out.push(`<div class="panel"><h2 style="margin-top:0">${d.set ? '선생님이 낸 빈칸 퀴즈' : '오늘의 빈칸 퀴즈'}</h2><p class="note" style="margin-top:0">${d.set ? `${setTitle(d)}에 나왔어요.` : '매일 아침 9시에 새 문제가 나와요.'}</p>${qs.map((q, i) => bqHTML(q, rid, d, mode, i)).join('') || '<p class="note">문제가 지워졌어요.</p>'}</div>`); }
+  return out.join('');
 }
-const dailyLeft = rid => { const d = S.bdaily.find(x => x.id === rid + '_' + qday()); return d ? (d.qids || []).filter(id => S.bank.some(q => q.id === id) && !(attOf(rid, id)?.hist || []).some(h => h.day === qday())).length : 0; };
+const dailyLeft = rid => openSets(rid).reduce((n, d) => n + setLeft(rid, d), 0);
 function wrongItems(rid) {
   const out = [];
   for (const a of S.batt.filter(x => x.rid === rid)) { const q = S.bank.find(b => b.id === a.qid), last = a.hist?.[a.hist.length - 1]; if (!q || !last) continue;
@@ -529,7 +557,11 @@ function adminFrame() {
   } else if (S.tab === 'bk') {
     const cats = Object.keys(CATS), c0 = S.bdraft.cat || cats[0];
     S.bedit = null; S.bdraft.keep = false; S.bdraft.img = '';
-    tb.innerHTML = `<form class="panel" id="bkf"><h2 style="margin-top:0" id="bkfh">빈칸 문제 넣기</h2>
+    tb.innerHTML = `<div class="panel"><h2 style="margin-top:0">지금 문제 내기</h2><p class="note" style="margin-top:0">고른 학생에게 바로 빈칸 문제가 나가요. 학생마다 아래 '학생별 출제 범위'에서, 안 푼 문제·틀린 문제부터 골라요. 학생이 앱을 열면 보여요.</p>
+    <fieldset class="pick"><legend>받을 학생</legend><div class="chips" id="bpwho"></div></fieldset>
+    <div class="row"><label class="il">문제 수<select id="bpn" style="width:auto">${Array.from({ length: 10 }, (_, i) => `<option${i === 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></label><button type="button" class="pri" data-bact="push">지금 문제 내기</button><span class="note" id="bpmsg" role="status"></span></div>
+    <h3>아침 9시 자동 출제</h3><p class="note" style="margin-top:0">파란색인 학생에게만 매일 아침 9시에 2문제가 자동으로 나가요. 눌러서 끄고 켤 수 있어요.</p><div class="chips" id="bpauto"></div></div>
+    <form class="panel" id="bkf"><h2 style="margin-top:0" id="bkfh">빈칸 문제 넣기</h2>
     <div class="grid"><label>대분류<select id="bcat">${cats.map(c => `<option${c === c0 ? ' selected' : ''}>${c}</option>`).join('')}</select></label><label>소분류<select id="bsub">${CATS[c0].map(x => `<option${x === S.bdraft.sub ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
     <label style="margin-top:12px">문제 그림 (수식을 쓴 이미지·교재 사진)<input type="file" id="bimgin" accept="image/*"></label><div id="bprev"></div>
     <label style="margin-top:12px">문제 글 (선택)<textarea id="btext" rows="2" maxlength="600" placeholder="그림만으로 충분하면 비워도 돼요"></textarea></label>
@@ -537,7 +569,7 @@ function adminFrame() {
     <div class="row"><button class="pri" type="submit" id="bsave">문제 저장</button><button type="button" id="bcancel" data-bact="cancel" hidden>수정 취소</button><span class="note" id="bmsg" role="status"></span></div></form>
     <div class="panel"><h2 style="margin-top:0">교재 문제 한꺼번에 넣기</h2><p class="note" style="margin-top:0">선생님으로 로그인하면 교재(확통·미적분·대수 초급·중급) 개념 빈칸 객관식 문제가 저절로 맞춰져요. 버튼은 다시 확인하고 싶을 때만 누르세요. 여러 번 눌러도 괜찮아요.</p><div class="row"><button type="button" class="pri" data-bact="import">교재 문제 가져오기</button><span class="note" id="bimsg" role="status"></span></div></div>
     <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 2문제가 자동으로 나가요. 아무것도 체크하지 않으면 문제은행 전체에서 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
-    <h2>오늘 빈칸 퀴즈 결과</h2><ul class="adm" id="bkres"></ul>
+    <h2>빈칸 퀴즈 결과 (오늘 · 아직 안 끝난 것)</h2><ul class="adm" id="bkres"></ul>
     <h2>문제 목록</h2><div class="row" style="margin-top:0"><select id="bkfilter" style="width:auto"><option value="">전체</option>${cats.map(c => `<optgroup label="${c}"><option value="${c}">${c} 전체</option>${CATS[c].map(x => `<option value="${c}/${x}">${x}</option>`).join('')}</optgroup>`).join('')}</select></div><ul class="adm" id="bklist"></ul>`;
     renderBlanks([{ l: '', a: '' }]);
   } else if (S.tab === 'hw') {
@@ -588,12 +620,13 @@ function bankRefresh() {
     return `<li data-rid="${esc(r.id)}"><details${keep[r.id] ? ' open' : ''} data-rid="${esc(r.id)}"><summary style="margin:0;color:var(--ink)"><b>${esc(r.name)}</b> <span class="note" style="margin:0">${set.size && n ? `${set.size}개 단원 · 문제 ${n}개` : set.size ? `고른 범위에 문제가 없어서 전체 ${S.bank.length}문제에서 나가요 · 범위를 다시 골라 주세요` : `전체 범위 · 문제 ${S.bank.length}개`}</span></summary><div class="rng">${Object.entries(CATS).map(([c, subs]) => { const on = subs.filter(x => set.has(c + '/' + x)).length;
       return `<div class="rg"><label class="ck"><input type="checkbox" data-rc="${c}"${on === subs.length ? ' checked' : ''}${on && on < subs.length ? ' data-mixed="1"' : ''}><b>${c}</b></label>${subs.map(x => `<label class="ck"><input type="checkbox" data-rs="${c}/${x}"${set.has(c + '/' + x) ? ' checked' : ''}>${x}</label>`).join('')}</div>`; }).join('')}</div></details></li>`; }).join('') : '<p class="empty">먼저 학생을 추가해 주세요.</p>';
   document.querySelectorAll('[data-mixed]').forEach(el => { el.indeterminate = true; });
-  const day = qday();
-  $('#bkres').innerHTML = S.roster.length ? byName().map(r => { const d = S.bdaily.find(x => x.id === r.id + '_' + day);
-    if (!d) return `<li><b>${esc(r.name)}</b> <span class="note" style="margin:0">${poolFor(r).length ? '아직 오늘 문제를 안 열었어요' : '문제은행이 비어 있어요'}</span></li>`;
-    const res = (d.qids || []).map(id => { const q = S.bank.find(x => x.id === id), h = (attOf(r.id, id)?.hist || []).find(x => x.day === day); if (!q) return '삭제된 문제';
-      return `${esc(q.sub)} ${h ? (bAllOk(bkeyOf(id), h.ans) ? '<span class="mo">○</span>' : '<span class="mx">×</span>') : '<span class="note" style="margin:0">안 품</span>'}`; });
-    return `<li><b>${esc(r.name)}</b> · ${res.join(' · ')}</li>`; }).join('') : '';
+  for (const id of [...S.bsel]) if (!S.roster.some(r => r.id === id)) S.bsel.delete(id);
+  $('#bpwho').innerHTML = chipsHTML(S.bsel, 'data-bsel');
+  $('#bpauto').innerHTML = chipsHTML(new Set(S.roster.filter(autoOn).map(r => r.id)), 'data-bauto');
+  $('#bkres').innerHTML = S.roster.length ? byName().map(r => { const sets = openSets(r.id);
+    if (!sets.length) return `<li><b>${esc(r.name)}</b> <span class="note" style="margin:0">${!poolFor(r).length ? '문제은행이 비어 있어요' : autoOn(r) ? '아직 오늘 문제를 안 열었어요' : '오늘 나간 문제가 없어요 (아침 자동 출제 꺼짐)'}</span></li>`;
+    return `<li><b>${esc(r.name)}</b>${sets.map(d => `<br><span class="note" style="margin:0">${setTitle(d)}</span> ` + (d.qids || []).map(id => { const q = S.bank.find(x => x.id === id), h = hOf(r.id, id, d); if (!q) return '삭제된 문제';
+      return `${esc(q.sub)} ${h ? (bAllOk(bkeyOf(id), h.ans) ? '<span class="mo">○</span>' : '<span class="mx">×</span>') : '<span class="note" style="margin:0">안 품</span>'}`; }).join(' · ')).join('')}</li>`; }).join('') : '';
   const list = all.filter(q => !f || (f.includes('/') ? bkey(q) === f : q.cat === f));
   $('#bklist').innerHTML = list.length ? list.map(q => { const key = bkeyOf(q.id) || [], tries = S.batt.flatMap(a => a.qid === q.id ? a.hist || [] : []), ok = tries.filter(h => bAllOk(key, h.ans)).length;
     return `<li><div class="bkit">${q.hasImg ? bImgTag(q, 'bthumb') : ''}<div class="bb"><div class="ah"><span class="src">${esc(q.cat)} · ${esc(q.sub)}</span><span class="sp"><button class="mini" data-bact="edit" data-id="${esc(q.id)}"${S.bedit === q.id ? ' aria-pressed="true"' : ''}>${S.bedit === q.id ? '수정 중' : '수정'}</button> <button class="mini danger" data-act="bdel" data-id="${esc(q.id)}">삭제</button></span></div>
@@ -833,6 +866,12 @@ document.addEventListener('click', async e => {
   if (t.dataset.btf) { (S.bans[t.dataset.btf] || (S.bans[t.dataset.btf] = []))[+t.dataset.bi] = t.dataset.v; t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
   if (t.dataset.bmc) { S.bans[t.dataset.bmc] = [t.dataset.v]; t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
   if (t.dataset.bact === 'import') { importBank(t); return; }
+  if (t.dataset.bact === 'push') { pushNow(t); return; }
+  if (t.dataset.bsel) { pickChip(S.bsel, t.dataset.bsel); return; }
+  if (t.dataset.bauto) { const id = t.dataset.bauto, allOn = S.roster.every(autoOn);
+    const tg = id === 'all' ? S.roster.map(r => [r, !allOn]) : [[S.roster.find(r => r.id === id), !autoOn(S.roster.find(r => r.id === id))]];
+    for (const [r, on] of tg) if (r && autoOn(r) !== on) save(() => updateDoc(doc(db, 'roster', r.id), { auto: on }), t);
+    return; }
   if (t.dataset.qa != null) {
     const A = S.qans[S.quiz] || (S.qans[S.quiz] = []); A[+t.dataset.qa] = t.dataset.v;
     t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); updLeft(); return;
@@ -910,8 +949,9 @@ document.addEventListener('click', async e => {
   else if (a === 'bsub') {
     const q = S.bank.find(x => x.id === id); if (!q || !S.profile) return;
     const A = S.bans[id] || [], labels = q.labels || [''], left = labels.filter((_, j) => !String(A[j] || '').trim()).length;
-    arm(t, async () => { const rid = S.profile.rid, day = qday(), cur = attOf(rid, id);
-      const hist = [...(cur?.hist || []).filter(h => h.day !== day), { day, ans: labels.map((_, j) => String(A[j] || '').trim().slice(0, 100)), at: Date.now() }].slice(-30);
+    const d = S.bdaily.find(x => x.id === t.dataset.set); if (!d) return;
+    arm(t, async () => { const rid = S.profile.rid, day = d.day, set = setKey(d), cur = attOf(rid, id);
+      const hist = [...(cur?.hist || []).filter(h => !(h.day === day && (h.set || '') === set)), { day, ...(set ? { set } : {}), ans: labels.map((_, j) => String(A[j] || '').trim().slice(0, 100)), at: Date.now() }].slice(-30);
       if (await save(() => setDoc(doc(db, 'battempts', rid + '_' + id), { rid, qid: id, hist }), t)) { delete S.bkeys[id]; delete S.bans[id]; refresh(true); } },
       left ? (tfOf(q) ? `안 고른 보기가 ${left}개 있어요. 그래도 제출하려면 한 번 더` : `빈칸 ${left}개가 비었어요. 그래도 제출하려면 한 번 더`) : '한 번 더 누르면 제출');
   }
