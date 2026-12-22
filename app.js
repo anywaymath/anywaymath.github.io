@@ -484,10 +484,10 @@ function bqHTML(q, rid, d, mode, i) {
 }
 function dailyHTML(rid, mode) {
   const r = S.roster.find(x => x.id === rid), sets = openSets(rid), out = [];
-  if (!sets.some(d => !d.set) && autoOn(r) && poolFor(r).length) out.push(`<div class="panel"><h2 style="margin-top:0">오늘의 빈칸 퀴즈</h2><p class="note">${mode === 'student' ? '문제를 준비하고 있어요…' : '아직 오늘 문제를 열지 않았어요.'}</p></div>`);
+  if (!sets.some(d => !d.set) && autoOn(r) && poolFor(r).length) out.push(`<div class="panel">${mode === 'view' ? '<h2 style="margin-top:0">오늘의 빈칸 퀴즈</h2>' : ''}<p class="note">${mode === 'student' ? '문제를 준비하고 있어요…' : '아직 오늘 문제를 열지 않았어요.'}</p></div>`);
   for (const d of sets) { const qs = (d.qids || []).map(id => S.bank.find(q => q.id === id)).filter(Boolean);
-    // 선생님이 바로 낸 묶음은 학생 화면에서 제목과 낸 시간을 보여 주지 않아요
-    const head = d.set && mode !== 'view' ? '' : `<h2 style="margin-top:0">${d.set ? '선생님이 낸 빈칸 퀴즈' : '오늘의 빈칸 퀴즈'}</h2><p class="note" style="margin-top:0">${d.set ? `${setTitle(d)}에 나왔어요.` : '매일 아침 9시에 새 문제가 나와요.'}</p>`;
+    // 학생 화면에서는 묶음 제목과 나온 시간을 보여 주지 않아요(학부모 화면에만)
+    const head = mode !== 'view' ? '' : `<h2 style="margin-top:0">${d.set ? '선생님이 낸 빈칸 퀴즈' : '오늘의 빈칸 퀴즈'}</h2><p class="note" style="margin-top:0">${d.set ? `${setTitle(d)}에 나왔어요.` : '매일 아침 9시에 새 문제가 나와요.'}</p>`;
     out.push(`<div class="panel qset">${head}${qs.map((q, i) => bqHTML(q, rid, d, mode, i)).join('') || '<p class="note">문제가 지워졌어요.</p>'}</div>`); }
   return out.join('');
 }
