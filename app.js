@@ -394,6 +394,8 @@ function tfOf(q) { const text = String(q?.text || ''); if (!/^\s*\[참·거짓\]
   return items.length && items.length === (q.labels || []).length ? { stem: stem.join('\n').replace(/^\s*\[참·거짓\]\s*/, '').trim(), items } : null; }
 /* 보기 사이를 한 줄씩 띄워서 보여 줘요(선생님 화면·오답 노트) */
 const bText = q => tfOf(q) ? String(q.text).replace(/\n(?=\s*[ㄱ-ㅎ]\.)/g, '\n\n') : String(q?.text || '');
+/* 학생에게는 문제 앞의 [개념 빈칸]·[참·거짓] 머리표를 빼고 보여 줘요(문제은행 원본은 그대로). */
+const noTag = t => String(t ?? '').replace(/^\s*\[(?:개념\s*빈칸|참·거짓)\]\s*/, '');
 const bShow = (q, v) => { const mc = mcOf(q), o = mc && mc.opts.find(x => x.c === String(v ?? '').trim()); return o ? `${o.c} ${o.t}` : String(v ?? ''); };
 const qday = () => ymd(new Date(Date.now() - 9 * 3600e3));
 const bkey = q => q.cat + '/' + q.sub;
@@ -476,14 +478,17 @@ function bqHTML(q, rid, d, mode, i) {
   else if (mode === 'student') { const A = S.bans[q.id] || [];
     body = labels.map((l, j) => `<label class="bl"><span>${esc(l || `빈칸 ${j + 1}`)}</span><input id="bq_${esc(q.id)}_${j}" data-bq="${esc(q.id)}" data-bi="${j}" value="${esc(A[j] || '')}" autocomplete="off" placeholder="답"></label>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>제출</button></div>`; }
   else body = '<p class="note">아직 안 풀었어요</p>';
-  const qtext = tf && (done || mode === 'student') ? tf.stem : mc && !done && mode === 'student' ? mc.stem : bText(q);
-  return `<div class="qq ${tf ? '' : 'split'}"><div><h3>${i + 1}번${mode === 'student' && !done ? '' : ` <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span>`}</h3>${bImgTag(q)}${qtext ? `<p class="qt">${esc(qtext)}</p>` : ''}</div><div>${body}</div></div>`;
+  const kid = mode !== 'view'; // 학생 화면(선생님 미리보기 포함). 학부모 화면은 'view'
+  const raw = tf && (done || mode === 'student') ? tf.stem : mc && !done && mode === 'student' ? mc.stem : bText(q), qtext = kid ? noTag(raw) : raw;
+  return `<div class="qq ${tf ? '' : 'split'}"><div><h3>${i + 1}번${kid ? '' : ` <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span>`}</h3>${bImgTag(q)}${qtext ? `<p class="qt">${esc(qtext)}</p>` : ''}</div><div>${body}</div></div>`;
 }
 function dailyHTML(rid, mode) {
   const r = S.roster.find(x => x.id === rid), sets = openSets(rid), out = [];
   if (!sets.some(d => !d.set) && autoOn(r) && poolFor(r).length) out.push(`<div class="panel"><h2 style="margin-top:0">오늘의 빈칸 퀴즈</h2><p class="note">${mode === 'student' ? '문제를 준비하고 있어요…' : '아직 오늘 문제를 열지 않았어요.'}</p></div>`);
   for (const d of sets) { const qs = (d.qids || []).map(id => S.bank.find(q => q.id === id)).filter(Boolean);
-    out.push(`<div class="panel qset"><h2 style="margin-top:0">${d.set ? '선생님이 낸 빈칸 퀴즈' : '오늘의 빈칸 퀴즈'}</h2><p class="note" style="margin-top:0">${d.set ? `${setTitle(d)}에 나왔어요.` : '매일 아침 9시에 새 문제가 나와요.'}</p>${qs.map((q, i) => bqHTML(q, rid, d, mode, i)).join('') || '<p class="note">문제가 지워졌어요.</p>'}</div>`); }
+    // 선생님이 바로 낸 묶음은 학생 화면에서 제목과 낸 시간을 보여 주지 않아요
+    const head = d.set && mode !== 'view' ? '' : `<h2 style="margin-top:0">${d.set ? '선생님이 낸 빈칸 퀴즈' : '오늘의 빈칸 퀴즈'}</h2><p class="note" style="margin-top:0">${d.set ? `${setTitle(d)}에 나왔어요.` : '매일 아침 9시에 새 문제가 나와요.'}</p>`;
+    out.push(`<div class="panel qset">${head}${qs.map((q, i) => bqHTML(q, rid, d, mode, i)).join('') || '<p class="note">문제가 지워졌어요.</p>'}</div>`); }
   return out.join('');
 }
 const dailyLeft = rid => openSets(rid).reduce((n, d) => n + setLeft(rid, d), 0);
@@ -602,7 +607,7 @@ function wnTabHTML(rid, mode) {
   const left = items.filter(i => !i.ok).length, shown = S.wnAll ? items : items.filter(i => !i.ok);
   const card = it => { const editing = me && S.wnEdit === it.key, pics = it.t === 'x' ? ph['w_' + it.x.id] || [] : [];
     const head = it.t === 'b'
-      ? `<span class="src">빈칸 퀴즈 · ${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(bText(it.w.q))}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)}: 내 답 <b>${esc(it.w.last.ans?.[j] ? bShow(it.w.q, it.w.last.ans[j]) : '(안 씀)')}</b> · 정답 <b>${esc(bShow(it.w.q, String(it.w.key[j]).split(',')[0]))}</b>`).join('<br>')}</p>`
+      ? `<span class="src">빈칸 퀴즈 · ${mode === 'view' ? `${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ` : ''}${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(mode === 'view' ? bText(it.w.q) : noTag(bText(it.w.q)))}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)}: 내 답 <b>${esc(it.w.last.ans?.[j] ? bShow(it.w.q, it.w.last.ans[j]) : '(안 씀)')}</b> · 정답 <b>${esc(bShow(it.w.q, String(it.w.key[j]).split(',')[0]))}</b>`).join('<br>')}</p>`
       : it.t === 'q'
       ? `<span class="src">퀴즈 · ${esc(it.w.q.title)} · ${md(it.w.q.date)} · ${it.w.i + 1}번</span>${it.w.qq.t ? `<p class="qt">${esc(it.w.qq.t)}</p>` : ''}<p style="margin:6px 0 0">내 답: <b>${esc(showAns(it.w.qq, it.w.a))}</b> · 정답: <b>${esc(it.w.qq.type === 'mc' ? showAns(it.w.qq, it.w.key) : String(it.w.key).split(',')[0])}</b></p>`
       : `<span class="src">직접 추가 · ${clock(it.x.at)}</span><p class="qt"><b>${esc(it.x.title)}</b></p>${thumbs(pics, me)}`;
