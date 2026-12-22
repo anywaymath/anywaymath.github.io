@@ -396,7 +396,7 @@ function bqHTML(q, rid, d, mode, i) {
     body = labels.map((l, j) => `<label class="bl"><span>${esc(l || `빈칸 ${j + 1}`)}</span><input id="bq_${esc(q.id)}_${j}" data-bq="${esc(q.id)}" data-bi="${j}" value="${esc(A[j] || '')}" autocomplete="off" placeholder="답"></label>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>제출</button></div>`; }
   else body = '<p class="note">아직 안 풀었어요</p>';
   const qtext = tf && (done || mode === 'student') ? tf.stem : mc && !done && mode === 'student' ? mc.stem : bText(q);
-  return `<div class="qq ${tf ? '' : 'split'}"><div><h3>${i + 1}번 <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span></h3>${bImgTag(q)}${qtext ? `<p class="qt">${esc(qtext)}</p>` : ''}</div><div>${body}</div></div>`;
+  return `<div class="qq ${tf ? '' : 'split'}"><div><h3>${i + 1}번${mode === 'student' && !done ? '' : ` <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span>`}</h3>${bImgTag(q)}${qtext ? `<p class="qt">${esc(qtext)}</p>` : ''}</div><div>${body}</div></div>`;
 }
 function dailyHTML(rid, mode) {
   const r = S.roster.find(x => x.id === rid), sets = openSets(rid), out = [];
