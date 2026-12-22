@@ -152,7 +152,18 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .lktm select,.lk2 input,.lk2 select{padding-inline:8px}
 #lk .note,#lk .err{margin:0;min-height:0}#lk .note{font-size:14px;color:var(--ink)}
 .lkf{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
-.lkf button{flex:1 1 40%}
+.lkf button{flex:1 1 40%}.lkf p{flex:1 1 100%}.lkf p:empty{display:none}
+.lkn small{font-size:14px;font-weight:400;color:var(--mute)}
+.pers{list-style:none;margin:0;padding:0}
+.pers li{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px dashed var(--line)}
+.pers li>span{flex:1;font-size:15px}.pers small{display:block;font-size:13px;color:var(--mute)}
+.pkm{font-size:15px}
+.pk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:6px;text-align:center;font-size:13px;color:var(--mute)}
+.pk button{padding:0;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--ink)}
+.pk button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#10163d);font-weight:700}
+.pk button:disabled{border-color:transparent;background:none;opacity:.4}
+.pk button.has:disabled{opacity:1;border-color:var(--ok);color:var(--ok);font-weight:700}
+.pk button small{display:block;font-size:10px}
 @media(max-width:600px){.cd{min-height:84px;padding:4px 2px;font-size:12px}.cn{font-size:14px}.cs small{display:block;font-size:10px;line-height:1.1}}
 .bimg{display:block;max-width:100%;max-height:420px;border-radius:8px;border:1px solid var(--line);background:#fff;margin:8px 0}
 .bthumb{width:72px;height:72px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#fff;flex:none}
@@ -249,17 +260,29 @@ function lessonsOn(r, d, sets) {
   return kept.sort((a, b) => String(a.s).localeCompare(String(b.s)));
 }
 const cycN = r => +(r.cyc?.n || 0) || Math.max(0, ...(r.courses || []).map(c => +c.count || 0));
-function lessonsFrom(r) {
+function baseFrom(r) {
   const starts = [...(r.courses || []).map(c => c.start), ...(r.extra || []).map(x => x.date)].filter(Boolean).sort();
   const from = r.cyc?.start || starts[0] || ((r.sched || []).length ? shift(today(), -28) : ''), les = (r.les || []).map(x => x.d).sort()[0];
   return !r.cyc?.start && les && (!from || les < from) ? les : from;
 }
+/* per: 기간별 회차 [{ id, start, end, n }]. 기간 안의 수업은 그 기간 안에서 1/n부터 세고, 기간 밖은 기본 회차(cyc)로 세요. */
+const perOf = (r, d) => (r.per || []).find(p => p.start <= d && d <= p.end);
+const lessonsFrom = r => { const b = baseFrom(r); return b && [b, ...(r.per || []).map(p => p.start)].sort()[0]; };
 function lessonsAll(r, until) {
   const from = lessonsFrom(r); if (!from) return [];
-  const N = cycN(r), out = [], sets = courseSets(r, until); let k = 0;
-  for (let d = from, i = 0; d <= until && i < 1200; d = shift(d, 1), i++) for (const l of lessonsOn(r, d, sets)) { out.push({ d, ...l, n: N ? k % N + 1 : 0, N, cy: N ? Math.floor(k / N) : 0 }); k++; }
+  const N0 = cycN(r), base = baseFrom(r), out = [], sets = courseSets(r, until); let k = 0, cy = 0, key = null;
+  for (let d = from, i = 0; d <= until && i < 1200; d = shift(d, 1), i++) {
+    const p = perOf(r, d), N = p ? +p.n : d < base ? 0 : N0, seg = p ? p.id : d < base ? '-' : '';
+    for (const l of lessonsOn(r, d, sets)) {
+      if (!p && d < base && l.src === 'sched') continue;
+      if (key !== null && (key !== seg || (!p && N && k % N === 0))) cy++;
+      if (key !== seg) { key = seg; k = 0; }
+      out.push({ d, ...l, n: !N ? 0 : p ? k + 1 : k % N + 1, N, cy, per: p?.id || '' }); k++;
+    }
+  }
   return out;
 }
+const perLessons = (r, p) => lessonsAll(r, p.end).filter(l => l.per === p.id);
 /* 달력용: a~b 사이의 수업. 1회차 날짜보다 앞선 수업도 회차 없이 보여 줘요. */
 function lessonsSpan(r, a, b) {
   const from = lessonsFrom(r); if (!from) return [];
@@ -277,13 +300,13 @@ function nextLessons(r, n) { return lessonsAll(r, shift(today(), 70)).filter(l =
 function weeklyTxt(r) { return [...(r.sched || []).filter(x => !(x.end && x.end < today())).sort((a, b) => (a.d + 6) % 7 - (b.d + 6) % 7 || String(a.s).localeCompare(String(b.s))).map(x => `매주 ${DOW[x.d]} ${esc(x.s)}~${esc(x.e)}`), ...(r.courses || []).filter(c => !(c.end && c.end < today())).map(c => courseLabel(c, r))].join(' / '); }
 const lchip = l => `<details class="ld ${l.extra ? 'ex' : ''}"><summary>${md(l.d)}${l.N ? ` · ${l.n}회차` : ''}</summary><span class="lt2">${esc(l.s)}~${esc(l.e)}${l.memo ? `<br>${esc(l.memo)}` : ''}</span></details>`;
 function cycleHTML(r) {
-  const all = lessonsAll(r, shift(today(), 70)), held = all.filter(isPast), nx = all.find(l => !isPast(l)), N = cycN(r);
+  const all = lessonsAll(r, shift(today(), 70)), held = all.filter(isPast), nx = all.find(l => !isPast(l));
   if (!held.length) return `<p class="cyc">아직 수업한 날이 없어요.${nx ? ` 첫 수업 ${md(nx.d)}${nthTxt(nx)}` : ''}</p>`;
-  if (!N) return `<p class="cyc">수업한 날 <b>${held.length}</b>번</p><div class="lds">${held.slice().reverse().map(lchip).join('')}</div>`;
-  const cur = nx ? nx.cy : held[held.length - 1].cy, now = held.filter(l => l.cy === cur), prev = held.filter(l => l.cy < cur);
+  if (!all.some(l => l.N)) return `<p class="cyc">수업한 날 <b>${held.length}</b>번</p><div class="lds">${held.slice().reverse().map(lchip).join('')}</div>`;
+  const at = nx || held[held.length - 1], cur = at.cy, N = at.N, now = held.filter(l => l.cy === cur), prev = held.filter(l => l.cy < cur), per = (r.per || []).find(p => p.id === at.per);
   const groups = []; for (const l of prev) (groups[l.cy] = groups[l.cy] || []).push(l);
-  return `<p class="cyc">이번 회차 <b>${now.length}/${N}</b> 끝${nx ? ` · 다음 수업 ${nx.n}/${N}회차` : ''}</p>${now.length ? `<div class="lds">${now.map(lchip).join('')}</div>` : ''}
-  ${groups.length ? `<details style="margin-top:12px"><summary>지난 회차 보기 (${prev.length}번)</summary>${groups.map((g, i) => g ? `<p class="note" style="margin:10px 0 0">${md(g[0].d)} ~ ${md(g[g.length - 1].d)}</p><div class="lds">${g.map(lchip).join('')}</div>` : '').reverse().join('')}</details>` : ''}`;
+  return `<p class="cyc">${per ? `${md(per.start)}~${md(per.end)} ` : '이번 회차 '}<b>${now.length}${N ? `/${N}` : '번'}</b> 끝${nx?.N ? ` · 다음 수업 ${nx.n}/${N}회차` : ''}</p>${now.length ? `<div class="lds">${now.map(lchip).join('')}</div>` : ''}
+  ${groups.length ? `<details style="margin-top:12px"><summary>지난 회차 보기 (${prev.length}번)</summary>${groups.map(g => g ? `<p class="note" style="margin:10px 0 0">${md(g[0].d)} ~ ${md(g[g.length - 1].d)}${g[0].per ? ` · ${g.length}/${g[0].N}회` : ''}</p><div class="lds">${g.map(lchip).join('')}</div>` : '').reverse().join('')}</details>` : ''}`;
 }
 function classTabHTML(rid, mode) {
   const r = S.roster.find(x => x.id === rid); if (!r) return '';
@@ -701,10 +724,18 @@ function classHTML() {
     const cs = (r.courses || []).map((c, i) => ({ c, i })).filter(x => !(x.c.end && x.c.end < today())), offs = (r.off || []).filter(d => d >= today()).sort();
     return `<li data-rid="${rid}"><div class="ah"><b>${esc(r.name)}</b><span class="sp"><button class="mini pri" data-lk="new" data-rid="${rid}">수업 예약</button></span></div>
     ${cycleHTML(r)}
+    ${perHTML(r)}
     ${slots.length || cs.length ? `<div class="note">매주 계속되는 수업</div><div class="slots">${slots.map(x => `<span class="slot">매주 ${DOW[x.d]} ${esc(x.s)}~${esc(x.e)}<button data-act="cdel" data-id="${rid}" data-i="${x.i}" aria-label="지난 기록까지 삭제">×</button></span>`).join('')}${cs.map(({ c, i }) => { const lb = courseLabel(c, r); return `<span class="slot ${lb.endsWith('끝남') ? 'done' : ''}">${lb}<button data-act="ccdel" data-id="${rid}" data-i="${i}" aria-label="지난 기록까지 삭제">×</button></span>`; }).join('')}</div><p class="note" style="margin:4px 0 0">×는 지난 수업 기록까지 지워요. 앞으로의 수업만 끝내려면 달력에서 그 수업을 눌러 [이후 반복 모두 취소]를 누르세요.</p>` : ''}
     ${offs.length ? `<div class="note">휴강</div><div class="slots">${offs.map(d => `<span class="slot off">${md(d)} 휴강<button data-act="xoff" data-id="${rid}" data-d="${esc(d)}" aria-label="휴강 취소">×</button></span>`).join('')}</div>` : ''}
-    <details><summary>회차 설정</summary><div class="addrow"><label class="il">회차 N<input type="number" data-cf="cyn" min="1" max="60" inputmode="numeric" value="${cycN(r) || ''}" placeholder="안 셈" style="width:5em"></label><label class="il">1회차 날짜<input type="date" data-cf="cys" value="${esc(r.cyc?.start || '')}"></label><button class="mini" data-act="cysave" data-id="${rid}">회차 저장</button></div>
+    <details><summary>기본 회차 설정 (기간을 안 정한 수업)</summary><div class="addrow"><label class="il">회차 N<input type="number" data-cf="cyn" min="1" max="60" inputmode="numeric" value="${cycN(r) || ''}" placeholder="안 셈" style="width:5em"></label><label class="il">1회차 날짜<input type="date" data-cf="cys" value="${esc(r.cyc?.start || '')}"></label><button class="mini" data-act="cysave" data-id="${rid}">회차 저장</button></div>
     <p class="note" style="margin:4px 0 0">수업할 때마다 1/N, 2/N … N/N 다음은 다시 1/N이에요. 1회차 날짜는 지금 묶음의 첫 수업 날짜를 넣어요.</p></details></li>`; }).join('')}</ul>`;
+}
+
+function perHTML(r) {
+  const rid = esc(r.id), ps = [...(r.per || [])].sort((a, b) => b.start.localeCompare(a.start)), live = ps.filter(p => p.end >= today()), old = ps.filter(p => p.end < today());
+  const row = p => { const k = perLessons(r, p).length, left = p.n - k;
+    return `<li><span><b>${md(p.start)} ~ ${md(p.end)}</b><small>${p.n}회 중 ${k}회 넣음${left > 0 ? ` · <span class="lt">${left}회 남음</span>` : left < 0 ? ` · <span class="lt">${-left}회 많음</span>` : ' ✓'}</small></span><button class="mini${left > 0 ? ' pri' : ''}" data-lk="pick" data-rid="${rid}" data-id="${esc(p.id)}">${left > 0 ? '수업 넣기' : '날짜 보기'}</button><button class="mini" data-lk="per" data-rid="${rid}" data-id="${esc(p.id)}">수정</button></li>`; };
+  return `<div class="note">기간별 회차</div>${live.length ? `<ul class="pers">${live.reverse().map(row).join('')}</ul>` : ''}${old.length ? `<details><summary>지난 기간 (${old.length})</summary><ul class="pers">${old.map(row).join('')}</ul></details>` : ''}<button class="mini" style="margin-top:8px" data-lk="per" data-rid="${rid}">+ 기간·회차 정하기</button>`;
 }
 
 /* ---------- 수업 시간표·예약 창 ---------- */
@@ -726,11 +757,15 @@ function lkDay(d, at) {
   if (top != null) box.scrollTop = top;
   else { const el = box.querySelector(`[data-i="${at ? Math.floor(hmMin(at) / 30) : Math.min(28, ...hs)}"]`); if (el) box.scrollTop = el.offsetTop - box.offsetTop; }
 }
+function lkTime(s, D) {
+  const [h, m] = s.split(':').map(Number), mins = [...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), m])].sort((a, b) => a - b), durs = [...new Set([30, 40, 50, 60, 80, 90, 100, 120, 150, 180, 240, D])].sort((a, b) => a - b);
+  return `<label class="lkw">시작 시간<span class="lktm"><select id="lkh" aria-label="시">${Array.from({ length: 24 }, (_, i) => `<option value="${p2(i)}"${i === h ? ' selected' : ''}>${i < 12 ? '오전' : '오후'} ${i % 12 || 12}시</option>`).join('')}</select><select id="lkm" aria-label="분">${mins.map(i => `<option value="${p2(i)}"${i === m ? ' selected' : ''}>${p2(i)}분</option>`).join('')}</select></span></label>
+    <label>수업 길이<select id="lkdur">${durs.map(x => `<option value="${x}"${x === D ? ' selected' : ''}>${durTxt(x)}</option>`).join('')}</select></label>`;
+}
 function lkForm(o) {
   const ed = !!o.ref, r = S.roster.find(x => x.id === o.rid), l = ed ? lessonsOn(r, o.d).find(x => x.src === o.src && x.ref === o.ref) : null;
   if (ed && !l) return lkDay(o.d);
-  const s = l ? l.s : o.s || '16:00', D = l ? hmMin(l.e) - hmMin(l.s) : durOf(r), [h, m] = s.split(':').map(Number);
-  const mins = [...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), m])].sort((a, b) => a - b), durs = [...new Set([30, 40, 50, 60, 80, 90, 100, 120, 150, 180, 240, D])].sort((a, b) => a - b);
+  const s = l ? l.s : o.s || '16:00', D = l ? hmMin(l.e) - hmMin(l.s) : durOf(r);
   const many = l && (l.src === 'sched' || l.src === 'course' || (l.g && (r.les || []).some(x => x.g === l.g && x.d > o.d))), past = l && isPast({ d: o.d, ...l });
   S.lk = { v: 'form', ...o, ed, l, days: new Set([pd(o.d).getDay()]) };
   lkd.className = 'lkform';
@@ -738,8 +773,7 @@ function lkForm(o) {
   <div class="lkb pad">
     ${ed ? `<p class="lkn">${esc(r.name)}</p>` : `<label>학생<select id="lkrid"><option value="">학생을 골라요</option>${byName().map(x => `<option value="${esc(x.id)}"${x.id === o.rid ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`}
     <div class="lk2"><label>날짜<input type="date" id="lkd0" value="${o.d}"></label>
-    <label class="lkw">시작 시간<span class="lktm"><select id="lkh" aria-label="시">${Array.from({ length: 24 }, (_, i) => `<option value="${p2(i)}"${i === h ? ' selected' : ''}>${i < 12 ? '오전' : '오후'} ${i % 12 || 12}시</option>`).join('')}</select><select id="lkm" aria-label="분">${mins.map(i => `<option value="${p2(i)}"${i === m ? ' selected' : ''}>${p2(i)}분</option>`).join('')}</select></span></label>
-    <label>수업 길이<select id="lkdur">${durs.map(x => `<option value="${x}"${x === D ? ' selected' : ''}>${durTxt(x)}</option>`).join('')}</select></label></div>
+    ${lkTime(s, D)}</div>
     ${ed ? '' : `<label class="ck"><input type="checkbox" id="lkrep"> 반복 예약</label>
     <div id="lkrbox" hidden><div class="dtgs">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button type="button" class="dtg" data-lk="dow" data-n="${i}" aria-pressed="${S.lk.days.has(i)}">${DOW[i]}</button>`).join('')}</div>
     <div class="lk2"><label>언제까지<select id="lkend"><option value="n">반복 횟수</option><option value="d">반복 종료일</option><option value="w">매주 계속</option></select></label>
@@ -750,6 +784,63 @@ function lkForm(o) {
   </div>
   <div class="lkf">${ed ? `<button class="pri" data-lk="save">저장</button>${past && !l.done ? '' : `<button data-lk="done">${l.done ? '완료 취소' : '수업 완료'}</button>`}<button class="danger" data-lk="cancel">이 수업 취소</button>${many ? '<button class="danger" data-lk="cancelall">이후 반복 모두 취소</button>' : ''}` : '<button class="pri" data-lk="save">수업 예약</button><button data-lk="savedone">수업 완료</button>'}</div>`;
   lkOpen(); lkPreview();
+}
+/* 기간·회차 정하기 */
+function lkPer(rid, id) {
+  const r = S.roster.find(x => x.id === rid); if (!r) return;
+  const ps = [...(r.per || [])].sort((a, b) => a.end.localeCompare(b.end)), p = ps.find(x => x.id === id), last = ps[ps.length - 1], st = p?.start || (last && last.end >= today() ? shift(last.end, 1) : today().slice(0, 8) + '01'), c = pd(st);
+  S.lk = { v: 'per', rid, id: p?.id };
+  lkd.className = 'lkform';
+  lkd.innerHTML = `<div class="lkh"><b>기간·회차 ${p ? '수정' : '정하기'}</b><button class="sp" data-lk="close">닫기</button></div>
+  <div class="lkb pad"><p class="lkn">${esc(r.name)}</p>
+    <div class="lk2"><label>시작일<input type="date" id="pks" value="${esc(st)}"></label><label>종료일<input type="date" id="pke" value="${esc(p?.end || shift(ymd(new Date(c.getFullYear(), c.getMonth() + 1, c.getDate())), -1))}"></label>
+    <label>이 기간의 회차 수<input type="number" id="pkn" min="1" max="100" inputmode="numeric" value="${p?.n || last?.n || cycN(r) || 8}"></label></div>
+    <p class="note">이 기간의 수업은 1회차부터 새로 세요.</p><p class="err" id="lkerr" role="alert"></p></div>
+  <div class="lkf"><button class="pri" data-lk="persave">${p ? '저장' : '저장하고 수업 넣기'}</button>${p ? '<button class="danger" data-lk="perdel">기간 삭제</button>' : ''}</div>`;
+  lkOpen();
+}
+async function lkPerSave(btn) {
+  const K = S.lk, r = S.roster.find(x => x.id === K.rid), start = $('#pks').value, end = $('#pke').value, n = Math.floor(+$('#pkn').value), err = $('#lkerr'); if (!r) return;
+  if (!start || !end || end < start) { err.textContent = '시작일과 종료일을 확인해 주세요.'; return; }
+  if (end > shift(start, 366)) { err.textContent = '기간은 1년 안으로 정해 주세요.'; return; }
+  if (!(n >= 1 && n <= 100)) { err.textContent = '회차 수는 1~100 사이로 적어 주세요.'; return; }
+  const others = (r.per || []).filter(p => p.id !== K.id), hit = others.find(p => p.start <= end && start <= p.end);
+  if (hit) { err.textContent = `${md(hit.start)}~${md(hit.end)} 기간과 겹쳐요.`; return; }
+  const id = K.id || uid('p');
+  if (!await save(() => updateDoc(doc(db, 'roster', r.id), { per: [...others, { id, start, end, n }] }), btn)) { err.textContent = '저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'; return; }
+  adminRefresh(); if (K.id) lkd.close(); else lkPick(r.id, id);
+}
+/* 기간 안에서 날짜를 눌러 회차만큼 수업 넣기 */
+function lkPick(rid, id, o = {}) {
+  const r = S.roster.find(x => x.id === rid), p = (r?.per || []).find(x => x.id === id); if (!p) return lkd.close();
+  const have = {}; for (const l of perLessons(r, p)) (have[l.d] = have[l.d] || []).push(l);
+  const k = Object.values(have).flat().length, lastL = lessonsAll(r, p.end).pop(), D = o.dur || durOf(r);
+  S.lk = { v: 'pick', rid, id, sel: new Set(), room: p.n - k };
+  const months = []; for (let c = pd(p.start.slice(0, 8) + '01'); ymd(c) <= p.end; c = new Date(c.getFullYear(), c.getMonth() + 1, 1)) months.push(ymd(c));
+  lkd.className = 'lkform';
+  lkd.innerHTML = `<div class="lkh"><b>수업 넣기</b><button class="sp" data-lk="close">닫기</button></div>
+  <div class="lkb pad"><p class="lkn">${esc(r.name)} <small>${md(p.start)} ~ ${md(p.end)} · ${p.n}회</small></p>
+    <div class="lk2">${lkTime(o.s || lastL?.s || '16:00', D)}</div>
+    ${months.map(m => { const f = pd(m), n = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate();
+      return `<div><b class="pkm">${f.getFullYear()}년 ${f.getMonth() + 1}월</b><div class="pk">${[...DOW].map(w => `<span>${w}</span>`).join('')}${'<i></i>'.repeat(f.getDay())}${Array.from({ length: n }, (_, i) => { const d = shift(m, i), h = have[d];
+        return `<button type="button" data-lk="pd" data-d="${d}"${h ? ` class="has" disabled aria-label="${md(d)} 이미 수업 있음"` : ` aria-pressed="false" aria-label="${md(d)}"`}${d < p.start || d > p.end ? ' disabled' : ''}>${i + 1}${h ? `<small>${h.map(l => l.n).join(',')}회</small>` : ''}</button>`; }).join('')}</div></div>`; }).join('')}
+    </div>
+  <div class="lkf"><p class="note" id="pkc" role="status"></p><p class="err" id="lkerr" role="alert"></p><button class="pri" data-lk="picksave">고른 날짜에 넣기</button></div>`;
+  lkOpen(); lkPickCount();
+}
+function lkPickCount() {
+  const K = S.lk, n = K.sel.size, left = K.room - n;
+  $('#pkc').textContent = K.room <= 0 ? '정한 회차만큼 다 넣었어요. 수업을 바꾸거나 취소하려면 달력에서 그 수업을 누르세요.' : `${n}회 골랐어요 · ${left ? `${left}회 더 넣을 수 있어요` : '회차를 다 채웠어요'}`;
+  lkd.querySelector('[data-lk=picksave]').hidden = K.room <= 0;
+}
+async function lkPickSave(btn) {
+  const K = S.lk, r = S.roster.find(x => x.id === K.rid), err = $('#lkerr'), s = `${$('#lkh').value}:${$('#lkm').value}`, dur = +$('#lkdur').value || 60, e = addMin(s, dur), ds = [...K.sel].sort();
+  if (!r) return;
+  if (!ds.length) { err.textContent = '수업할 날짜를 눌러 주세요.'; return; }
+  if (e <= s) { err.textContent = '시작 시간을 확인해 주세요.'; return; }
+  if (!await save(() => updateDoc(doc(db, 'roster', r.id), { dur, les: [...(r.les || []), ...ds.map(d => ({ id: uid('l'), d, s, e }))] }), btn)) { err.textContent = '저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'; return; }
+  S.cm = ds[0].slice(0, 7); adminRefresh();
+  if (ds.length < K.room) { lkPick(K.rid, K.id, { s, dur }); $('#pkc').textContent = `${ds.length}회 넣었어요. ` + $('#pkc').textContent.split(' · ').pop(); } else lkd.close();
 }
 /* 예약 창에 적힌 값 → 만들 수업 날짜들 */
 function lkRead() {
@@ -829,6 +920,12 @@ document.addEventListener('click', e => {
   else if (k === 'new') lkForm({ d: x.d || today(), s: x.s, rid: x.rid || '' });
   else if (k === 'edit') lkForm({ rid: x.rid, d: x.d, src: x.src, ref: x.ref });
   else if (k === 'dow') { const n = +x.n; S.lk.days.has(n) ? S.lk.days.delete(n) : S.lk.days.add(n); t.setAttribute('aria-pressed', S.lk.days.has(n)); lkPreview(); }
+  else if (k === 'per') lkPer(x.rid, x.id);
+  else if (k === 'persave') lkPerSave(t);
+  else if (k === 'perdel') arm(t, async () => { const K = S.lk, r = S.roster.find(y => y.id === K.rid); if (r && await save(() => updateDoc(doc(db, 'roster', r.id), { per: (r.per || []).filter(p => p.id !== K.id) }), t)) lkd.close(); }, '한 번 더 누르면 삭제 (수업은 남아요)');
+  else if (k === 'pick') lkPick(x.rid, x.id);
+  else if (k === 'pd') { const Q = S.lk.sel; $('#lkerr').textContent = ''; if (Q.has(x.d)) Q.delete(x.d); else if (Q.size >= S.lk.room) $('#lkerr').textContent = '정한 회차를 다 채웠어요. 더 넣으려면 회차 수를 늘려 주세요.'; else Q.add(x.d); t.setAttribute('aria-pressed', Q.has(x.d)); lkPickCount(); }
+  else if (k === 'picksave') lkPickSave(t);
   else if (k === 'save') lkSave(t);
   else if (k === 'savedone') lkSave(t, true);
   else if (k === 'done') lkSave(t, !S.lk.l.done);
