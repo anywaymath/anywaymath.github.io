@@ -104,15 +104,56 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .slot.ex{border-color:var(--ok);color:var(--ok)}
 .addrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
 .addrow select,.addrow input{width:auto;min-height:40px;padding:6px 8px}
-.wk{list-style:none;margin:0;padding:0}
-.wk li{display:flex;gap:12px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
-.wk li b{min-width:9.5em;font-variant-numeric:tabular-nums}
 .dtgs{display:flex;flex-wrap:wrap;gap:4px}
 .dtg{min-width:42px;min-height:40px;padding:0 6px}
 .dtg[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
 .il{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
 .slot.done{opacity:.55}
-.tsel{display:inline-flex;align-items:center;gap:2px}
+.sched .lm{white-space:pre-wrap;border-top:1px solid rgba(255,255,255,.3);padding-top:6px}
+.calh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:20px 0 10px}
+.calh h2{margin:0;min-width:3em;text-align:center}
+.calh h2 small{display:block;font-size:12px;color:var(--mute)}
+.calh .sp{margin-left:auto;display:flex;gap:6px}
+.calh [aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#10163d);font-weight:700}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.cw{background:var(--card);text-align:center;font-size:13px;padding:6px 0;color:var(--mute)}
+.cd{background:var(--card);border:0;border-radius:0;min-height:104px;padding:5px 4px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2px;text-align:left;font-size:13px;line-height:1.3}
+.cd:focus-visible{outline-offset:-3px}
+.cd.d0 .cn,.cw.d0{color:var(--red)}.cd.d6 .cn,.cw.d6{color:var(--blue)}
+.cd.out{background:var(--bg)}.cd.out .cn{opacity:.45}
+.cd.now{background:light-dark(#dfe5ff,#26305f)}
+.cn{display:flex;align-items:center;gap:4px;font-size:15px;font-variant-numeric:tabular-nums}
+.cn i{font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:99px;display:grid;place-content:center;background:var(--yel);color:#1b1c22;margin-left:auto}
+.cs{overflow:hidden;white-space:nowrap;text-overflow:clip}.cs small{color:var(--mute);font-variant-numeric:tabular-nums}
+.cs.y{opacity:.55}
+#lk{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(460px,100vw);max-width:none;max-height:none;overflow:hidden}
+#lk[open]{display:flex;flex-direction:column}
+#lk::backdrop{background:rgba(0,0,0,.5)}
+#lk.lkday{margin:0 auto 0 0;height:100dvh;width:min(400px,88vw)}
+#lk.lkform{margin:auto;border-radius:16px;max-height:100dvh}
+.lkh{background:var(--band);color:#fff;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}
+.lkh b{font-family:Jua,sans-serif;font-weight:400;font-size:20px}
+.lkh button{background:none;border-color:transparent;padding:0 10px}
+.lkh .sp{margin-left:auto}
+.lkb{overflow-y:auto;overscroll-behavior:contain;flex:1 1 auto;padding-bottom:env(safe-area-inset-bottom)}
+.lkb.pad{padding:16px;display:grid;gap:12px;align-content:start}
+.lkr{border-bottom:1px solid var(--line);background:var(--card)}
+.lkt{width:100%;border:0;border-radius:0;background:none;text-align:left;font-weight:700;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:space-between}
+.lkt span{color:var(--blue);font-size:20px}
+.lkl{display:grid;width:calc(100% - 24px);margin:0 12px 8px;padding:8px 12px;text-align:left;border-color:var(--blue);border-left-width:5px;line-height:1.4}
+.lkl span{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.lkl.y{border-color:var(--ok)}
+.lkn{font-size:20px;font-weight:700;margin:0}
+.lk2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+#lkrbox:not([hidden]){display:grid;gap:12px}
+#lk [hidden]{display:none!important}
+.lkw{grid-column:1/-1;order:1}
+.lktm{display:grid;grid-template-columns:3fr 2fr;gap:6px}
+.lktm select,.lk2 input,.lk2 select{padding-inline:8px}
+#lk .note,#lk .err{margin:0;min-height:0}#lk .note{font-size:14px;color:var(--ink)}
+.lkf{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.lkf button{flex:1 1 40%}
+@media(max-width:600px){.cd{min-height:84px;padding:4px 2px;font-size:12px}.cn{font-size:14px}.cs small{display:block;font-size:10px;line-height:1.1}}
 .bimg{display:block;max-width:100%;max-height:420px;border-radius:8px;border:1px solid var(--line);background:#fff;margin:8px 0}
 .bthumb{width:72px;height:72px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#fff;flex:none}
 .bl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;margin-top:8px;font-size:15px;color:var(--ink)}
@@ -124,7 +165,6 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ck input{width:20px;height:20px;min-height:0;margin:0}
 .bkit{display:flex;gap:12px;align-items:flex-start}
 .bkit .bb{flex:1}
-.tsel select{width:auto;min-height:40px;padding:4px 6px;font-variant-numeric:tabular-nums}
 .lds{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .ld{border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .ld summary{list-style:none;cursor:pointer;padding:9px 12px;font-weight:700;font-size:15px;min-height:42px;display:flex;align-items:center;gap:6px;color:var(--ink);margin:0}
@@ -162,7 +202,7 @@ const db = getFirestore(fb);
 /* ---------- 상태 ---------- */
 const newQ = () => ({ type: 'mc', t: '', opts: ['', '', '', '', ''], ans: '', key: '' });
 const S = { user: null, profile: null, view: null, tab: 'ov', prev: '', pick: 'student', day: today(), sel: new Set(), qsel: new Set(), editing: null, replying: null, noteOpen: null,
-  hw: [], roster: [], people: {}, subs: [], quizzes: [], qsubs: [], keys: {}, quiz: null, qans: {}, qdraft: [newQ()], pics: {}, ovEnd: today(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', bdraft: { img: '', n: 1 }, bedit: null, bsel: new Set(), unsub: [] };
+  hw: [], roster: [], people: {}, subs: [], quizzes: [], qsubs: [], keys: {}, quiz: null, qans: {}, qdraft: [newQ()], pics: {}, ovEnd: today(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', cm: today().slice(0, 7), ctime: false, lk: null, bdraft: { img: '', n: 1 }, bedit: null, bsel: new Set(), unsub: [] };
 const stopAll = () => { S.unsub.forEach(f => f()); S.unsub = []; };
 const rows = snap => snap.docs.map(d => ({ ...d.data(), id: d.id }));
 const byName = () => [...S.roster].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
@@ -184,7 +224,7 @@ function courseDates(c, off, until) {
   if (!days.length || !c.start) return out;
   let d = c.start, n = 0;
   for (let i = 0; i < 1500; i++) {
-    if (c.count ? n >= c.count : d > until) break;
+    if ((c.count ? n >= c.count : d > until) || (c.end && d > c.end)) break;
     if (days.includes(pd(d).getDay()) && !offs.has(d)) { n++; out.push({ d, n }); }
     d = shift(d, 1);
   }
@@ -193,42 +233,49 @@ function courseDates(c, off, until) {
 const dayList = days => [...days].map(Number).sort((a, b) => (a + 6) % 7 - (b + 6) % 7).map(i => DOW[i]).join('·');
 function courseLabel(c, r) {
   const all = courseDates(c, r.off, shift(today(), 70)), past = all.filter(x => x.d < today()).length;
-  const tail = c.count ? (past >= c.count ? ' · 끝남' : ` · ${c.count - past}회 남음`) : '';
-  return `매주 ${dayList(c.days)} ${esc(c.s)}~${esc(c.e)} · ${md(c.start)}부터${c.count ? ` ${c.count}회까지${tail}` : ''}`;
+  const tail = c.end && c.end < today() ? ' · 끝남' : c.count ? (past >= c.count ? ' · 끝남' : ` · ${c.count - past}회 남음`) : '';
+  return `매주 ${dayList(c.days)} ${esc(c.s)}~${esc(c.e)} · ${md(c.start)}부터${c.end ? ` ${md(c.end)}까지` : ''}${c.count ? ` ${c.count}회까지` : ''}${tail}`;
 }
-function lessonsOn(r, d) {
-  const w = pd(d).getDay(), off = (r.off || []).includes(d);
-  const base = off ? [] : (r.sched || []).filter(x => +x.d === w).map(x => ({ s: x.s, e: x.e }));
-  const until = d > shift(today(), 70) ? d : shift(today(), 70), cs = [];
-  for (const c of r.courses || []) { if (courseDates(c, r.off, until).some(x => x.d === d)) cs.push({ s: c.s, e: c.e }); }
-  const ex = (r.extra || []).filter(x => x.date === d).map(x => ({ s: x.s, e: x.e, extra: true }));
-  return [...base, ...cs, ...ex].sort((a, b) => String(a.s).localeCompare(String(b.s)));
+/* 수업은 두 가지로 저장돼요. les: 날짜마다 하나씩 예약한 수업, sched·courses: 매주 계속되는 수업(skip: 옮긴 날, off: 휴강한 날) */
+const courseSets = (r, until) => (r.courses || []).map(c => new Set(courseDates(c, r.off, until).map(x => x.d)));
+function lessonsOn(r, d, sets) {
+  const w = pd(d).getDay(), off = (r.off || []).includes(d), out = [];
+  if (!sets) sets = courseSets(r, d > shift(today(), 70) ? d : shift(today(), 70));
+  if (!off) (r.sched || []).forEach((x, i) => { if (+x.d === w && !(x.end && d > x.end)) out.push({ s: x.s, e: x.e, src: 'sched', ref: String(i) }); });
+  (r.courses || []).forEach((c, i) => { if (sets[i].has(d)) out.push({ s: c.s, e: c.e, src: 'course', ref: c.id || String(i) }); });
+  const kept = out.filter(l => !(r.skip || []).includes(d + '|' + l.src + '|' + l.ref));
+  (r.extra || []).forEach((x, i) => { if (x.date === d) kept.push({ s: x.s, e: x.e, extra: true, src: 'extra', ref: String(i) }); });
+  for (const x of r.les || []) if (x.d === d) kept.push({ s: x.s, e: x.e, memo: x.memo || '', done: !!x.done, g: x.g || '', src: 'les', ref: x.id });
+  return kept.sort((a, b) => String(a.s).localeCompare(String(b.s)));
 }
 const cycN = r => +(r.cyc?.n || 0) || Math.max(0, ...(r.courses || []).map(c => +c.count || 0));
-function lessonsAll(r, until) {
+function lessonsFrom(r) {
   const starts = [...(r.courses || []).map(c => c.start), ...(r.extra || []).map(x => x.date)].filter(Boolean).sort();
-  let from = r.cyc?.start || starts[0] || ((r.sched || []).length ? shift(today(), -28) : '');
-  if (!from) return [];
-  const N = cycN(r), out = []; let k = 0;
-  for (let d = from, i = 0; d <= until && i < 1200; d = shift(d, 1), i++) for (const l of lessonsOn(r, d)) { out.push({ d, ...l, n: N ? k % N + 1 : 0, N, cy: N ? Math.floor(k / N) : 0 }); k++; }
+  const from = r.cyc?.start || starts[0] || ((r.sched || []).length ? shift(today(), -28) : ''), les = (r.les || []).map(x => x.d).sort()[0];
+  return !r.cyc?.start && les && (!from || les < from) ? les : from;
+}
+function lessonsAll(r, until) {
+  const from = lessonsFrom(r); if (!from) return [];
+  const N = cycN(r), out = [], sets = courseSets(r, until); let k = 0;
+  for (let d = from, i = 0; d <= until && i < 1200; d = shift(d, 1), i++) for (const l of lessonsOn(r, d, sets)) { out.push({ d, ...l, n: N ? k % N + 1 : 0, N, cy: N ? Math.floor(k / N) : 0 }); k++; }
+  return out;
+}
+/* 달력용: a~b 사이의 수업. 1회차 날짜보다 앞선 수업도 회차 없이 보여 줘요. */
+function lessonsSpan(r, a, b) {
+  const from = lessonsFrom(r); if (!from) return [];
+  const out = lessonsAll(r, b).filter(l => l.d >= a), sets = a < from ? courseSets(r, b) : null;
+  for (let d = a; d < from && d <= b; d = shift(d, 1)) for (const l of lessonsOn(r, d, sets)) if (l.src !== 'sched') out.push({ d, ...l, n: 0, N: 0, cy: 0 });
   return out;
 }
 const addMin = (hm, m) => { const [h, mi] = String(hm).split(':').map(Number), t = Math.min(23 * 60 + 59, (h || 0) * 60 + (mi || 0) + m); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
 const hmMin = hm => { const [h, m] = String(hm).split(':').map(Number); return (h || 0) * 60 + (m || 0); };
-const durOf = r => +r.dur || (r.courses?.[0] ? hmMin(r.courses[0].e) - hmMin(r.courses[0].s) : r.sched?.[0] ? hmMin(r.sched[0].e) - hmMin(r.sched[0].s) : 0) || 90;
+const durOf = r => +r?.dur || (!r ? 0 : r.courses?.[0] ? hmMin(r.courses[0].e) - hmMin(r.courses[0].s) : r.sched?.[0] ? hmMin(r.sched[0].e) - hmMin(r.sched[0].s) : 0) || 90;
 const durTxt = m => `${m >= 60 ? Math.floor(m / 60) + '시간' : ''}${m % 60 ? (m >= 60 ? ' ' : '') + (m % 60) + '분' : ''}`;
-const timeSel = (cf, hm) => { const [h, m] = String(hm).split(':').map(Number), mins = [...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), m || 0])].sort((a, b) => a - b), p2 = n => String(n).padStart(2, '0');
-  return `<span class="tsel"><input type="hidden" data-cf="${cf}" value="${p2(h || 0)}:${p2(m || 0)}"><select data-tf="${cf}" data-p="h" aria-label="시">${Array.from({ length: 24 }, (_, i) => `<option value="${p2(i)}"${i === h ? ' selected' : ''}>${p2(i)}</option>`).join('')}</select><b>:</b><select data-tf="${cf}" data-p="m" aria-label="분">${mins.map(i => `<option value="${p2(i)}"${i === (m || 0) ? ' selected' : ''}>${p2(i)}</option>`).join('')}</select></span>`; };
-function setTime(li, cf, hm) {
-  const hid = li.querySelector(`input[data-cf=${cf}]`); if (!hid) return; hid.value = hm; const [h, m] = hm.split(':');
-  const hs = li.querySelector(`select[data-tf=${cf}][data-p=h]`), ms = li.querySelector(`select[data-tf=${cf}][data-p=m]`);
-  if (hs) hs.value = h; if (ms) { if (![...ms.options].some(o => o.value === m)) ms.add(new Option(m, m)); ms.value = m; }
-}
-const isPast = l => l.d < today() || (l.d === today() && l.e <= nowHM());
+const isPast = l => l.done || l.d < today() || (l.d === today() && l.e <= nowHM());
 const nthTxt = l => l.N ? ` · ${l.n}/${l.N}회차` : '';
 function nextLessons(r, n) { return lessonsAll(r, shift(today(), 70)).filter(l => !isPast(l)).slice(0, n); }
-function weeklyTxt(r) { return [...(r.sched || []).slice().sort((a, b) => (a.d + 6) % 7 - (b.d + 6) % 7 || String(a.s).localeCompare(String(b.s))).map(x => `매주 ${DOW[x.d]} ${esc(x.s)}~${esc(x.e)}`), ...(r.courses || []).map(c => courseLabel(c, r))].join(' / '); }
-const lchip = l => `<details class="ld ${l.extra ? 'ex' : ''}"><summary>${md(l.d)}${l.N ? ` · ${l.n}회차` : ''}</summary><span class="lt2">${esc(l.s)}~${esc(l.e)}</span></details>`;
+function weeklyTxt(r) { return [...(r.sched || []).filter(x => !(x.end && x.end < today())).sort((a, b) => (a.d + 6) % 7 - (b.d + 6) % 7 || String(a.s).localeCompare(String(b.s))).map(x => `매주 ${DOW[x.d]} ${esc(x.s)}~${esc(x.e)}`), ...(r.courses || []).filter(c => !(c.end && c.end < today())).map(c => courseLabel(c, r))].join(' / '); }
+const lchip = l => `<details class="ld ${l.extra ? 'ex' : ''}"><summary>${md(l.d)}${l.N ? ` · ${l.n}회차` : ''}</summary><span class="lt2">${esc(l.s)}~${esc(l.e)}${l.memo ? `<br>${esc(l.memo)}` : ''}</span></details>`;
 function cycleHTML(r) {
   const all = lessonsAll(r, shift(today(), 70)), held = all.filter(isPast), nx = all.find(l => !isPast(l)), N = cycN(r);
   if (!held.length) return `<p class="cyc">아직 수업한 날이 없어요.${nx ? ` 첫 수업 ${md(nx.d)}${nthTxt(nx)}` : ''}</p>`;
@@ -242,8 +289,8 @@ function classTabHTML(rid, mode) {
   const r = S.roster.find(x => x.id === rid); if (!r) return '';
   const nx = nextLessons(r, mode === 'view' ? 1 : 3), offs = (r.off || []).filter(d => d >= today()).sort().slice(0, 3);
   const fmt = l => `${md(l.d)} ${esc(l.s)}~${esc(l.e)}${l.extra ? ' (보강)' : ''}${nthTxt(l)}`;
-  if (!nx.length && !(r.sched || []).length && !(r.courses || []).length) return '<p class="empty">아직 수업 일정이 없어요. 선생님이 곧 넣어 주실 거예요.</p>';
-  return `<section class="sched"><span class="sl">다음 수업${nx[0] && nx[0].d === today() ? ' · 오늘' : ''}</span><b>${nx[0] ? fmt(nx[0]) : '예정된 수업이 없어요'}</b>${nx.length > 1 ? `<p>그다음: ${nx.slice(1).map(fmt).join(' · ')}</p>` : ''}<p class="sw">${weeklyTxt(r) || '-'}${offs.length ? ` · 휴강 ${offs.map(md).join(', ')}` : ''}</p></section>
+  if (!nx.length && !(r.sched || []).length && !(r.courses || []).length && !(r.les || []).length) return '<p class="empty">아직 수업 일정이 없어요. 선생님이 곧 넣어 주실 거예요.</p>';
+  return `<section class="sched"><span class="sl">다음 수업${nx[0] && nx[0].d === today() ? ' · 오늘' : ''}</span><b>${nx[0] ? fmt(nx[0]) : '예정된 수업이 없어요'}</b>${nx.length > 1 ? `<p>그다음: ${nx.slice(1).map(fmt).join(' · ')}</p>` : ''}${nx[0]?.memo ? `<p class="lm">${esc(nx[0].memo)}</p>` : ''}${(w => w ? `<p class="sw">${w}</p>` : '')([weeklyTxt(r), offs.length ? `휴강 ${offs.map(md).join(', ')}` : ''].filter(Boolean).join(' · '))}</section>
   <h2>수업한 날</h2>${cycleHTML(r)}<p class="note">날짜를 누르면 수업 시간이 보여요.</p>`;
 }
 /* ---------- 오답노트 ---------- */
@@ -505,7 +552,7 @@ function studentHTML(rid, mode) {
   const r = S.roster.find(x => x.id === rid), done = doneOf(rid);
   const hwLeft = hwFor(rid, today()).filter(h => !done[h.id]).length + lateFor(rid, done).length;
   const qLeft = quizzesFor(rid).filter(q => q.date <= today() && !subOf(q.id, rid)).length + dailyLeft(rid), wLeft = wnCount(rid);
-  const todayCl = r && lessonsOn(r, today()).some(l => l.e > nowHM()) ? '오늘' : 0;
+  const todayCl = r && lessonsOn(r, today()).some(l => !isPast({ d: today(), ...l })) ? '오늘' : 0;
   const tabs = [['hw', '숙제', hwLeft], ['qz', '퀴즈', qLeft], ['wn', '오답노트', wLeft], ['cl', '수업', todayCl]];
   const body = S.stab === 'qz' ? quizTabHTML(rid, mode) : S.stab === 'wn' ? wnTabHTML(rid, mode) : S.stab === 'cl' ? classTabHTML(rid, mode) : mode === 'view' ? parentHwHTML(rid) : hwTabHTML(rid, mode);
   return `<nav class="tabs stabs" role="tablist">${tabs.map(([k, t, n]) => `<button role="tab" data-stab="${k}" aria-selected="${S.stab === k}">${t}${n ? `<span class="bd">${n}</span>` : ''}</button>`).join('')}</nav>` + body;
@@ -638,30 +685,161 @@ function bankRefresh() {
     ${q.text ? `<p class="qt" style="margin:4px 0">${esc(bText(q))}</p>` : ''}<p class="meta">정답: ${(q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)} <b>${esc(key[j] ?? '')}</b>`).join(' · ')}</p>
     <p class="meta">${tries.length ? `푼 횟수 ${tries.length}번 · 정답률 ${Math.round(ok / tries.length * 100)}%` : '아직 아무도 안 풀었어요'}</p></div></div></li>`; }).join('') : `<p class="empty">${S.bank.length ? '이 분류에는 문제가 없어요.' : '아직 넣은 문제가 없어요. 위에서 첫 문제를 넣어 보세요.'}</p>`;
 }
+const calDays = () => { const a = shift(S.cm + '-01', -pd(S.cm + '-01').getDay()), last = new Date(+S.cm.slice(0, 4), +S.cm.slice(5), 0), n = Math.ceil((pd(S.cm + '-01').getDay() + last.getDate()) / 7) * 7; return Array.from({ length: n }, (_, i) => shift(a, i)); };
+function dayMap(a, b) { const m = {}; for (const r of byName()) for (const l of lessonsSpan(r, a, b)) (m[l.d] = m[l.d] || []).push({ ...l, rid: r.id, name: r.name }); for (const k in m) m[k].sort((x, y) => String(x.s).localeCompare(String(y.s))); return m; }
+function calHTML() {
+  const ds = calDays(), m = dayMap(ds[0], ds[ds.length - 1]), [y, mo] = S.cm.split('-').map(Number);
+  return `<div class="calh"><button class="mini" data-lk="mon" data-n="-1" aria-label="이전 달">◀</button><h2><small>${y}</small>${mo}월</h2><button class="mini" data-lk="mon" data-n="1" aria-label="다음 달">▶</button>${S.cm !== today().slice(0, 7) ? '<button class="mini" data-lk="mon" data-n="0">이번 달</button>' : ''}<span class="sp"><button class="mini" data-lk="time" aria-pressed="${S.ctime}">시간</button><button class="mini" data-tab="st">학생 등록</button></span></div>
+  <div class="cal">${[...DOW].map((w, i) => `<span class="cw d${i}">${w}</span>`).join('')}${ds.map((d, i) => { const L = m[d] || [];
+    return `<button type="button" class="cd d${i % 7}${d.slice(0, 7) !== S.cm ? ' out' : ''}${d === today() ? ' now' : ''}" data-lk="day" data-d="${d}" aria-label="${md(d)} 수업 ${L.length}개"><span class="cn">${pd(d).getDate()}${L.length ? `<i>${L.length}</i>` : ''}</span>${L.slice(0, 4).map(l => `<span class="cs${isPast(l) ? ' y' : ''}">${S.ctime ? `<small>${esc(l.s)}</small> ` : ''}${esc(l.name)}</span>`).join('')}${L.length > 4 ? `<span class="cs">+${L.length - 4}명</span>` : ''}</button>`; }).join('')}</div>`;
+}
 function classHTML() {
   if (!S.roster.length) return '<p class="empty">먼저 [학생·학부모] 탭에서 학생을 추가해 주세요.</p>';
-  const days = Array.from({ length: 7 }, (_, i) => shift(today(), i));
-  const allBy = {}; for (const r of S.roster) allBy[r.id] = lessonsAll(r, shift(today(), 7));
-  const wk = days.map(d => { const m = {}; for (const r of byName()) for (const l of allBy[r.id].filter(x => x.d === d)) { const k = l.s + '~' + l.e; (m[k] = m[k] || []).push(esc(r.name) + (l.N ? ` ${l.n}/${l.N}회차` : '') + (l.extra ? ' (보강)' : '')); }
-    return Object.keys(m).sort().map(k => `<li><b>${md(d)} ${esc(k)}</b><span>${m[k].join(', ')}</span></li>`).join(''); }).join('');
-  const dbtn = [1, 2, 3, 4, 5, 6, 0].map(i => `<button type="button" class="dtg" data-cd="${i}" aria-pressed="false">${DOW[i]}</button>`).join('');
-  return `<div class="panel"><h2 style="margin-top:0">앞으로 7일 수업</h2>${wk ? `<ul class="wk">${wk}</ul>` : '<p class="empty" style="padding:8px 0">예정된 수업이 없어요. 아래에서 학생별 수업 시간을 넣어 주세요.</p>'}</div>
-  <h2>학생별 수업 시간</h2><p class="note">학생·학부모 화면의 수업 탭에 다음 수업과 수업한 날이 보여요. 수정은 선생님만 할 수 있어요.</p><ul class="adm">${byName().map(r => { const rid = esc(r.id);
-    const slots = (r.sched || []).map((x, i) => ({ ...x, i })).sort((a, b) => (a.d + 6) % 7 - (b.d + 6) % 7 || String(a.s).localeCompare(String(b.s)));
-    const exs = [...(r.off || []).map(d => ({ d, off: true })), ...(r.extra || []).map((x, i) => ({ d: x.date, s: x.s, e: x.e, i }))].filter(x => x.d >= today()).sort((a, b) => a.d.localeCompare(b.d));
-    const N = cycN(r), D = durOf(r), dopts = [...new Set([30, 40, 50, 60, 80, 90, 100, 120, 150, 180, 240, D])].sort((a, b) => a - b);
-    return `<li data-rid="${rid}"><div class="ah"><b>${esc(r.name)}</b></div>
-    <div class="addrow"><label class="il">수업 길이<select data-cf="dur" aria-label="수업 길이">${dopts.map(m => `<option value="${m}"${m === D ? ' selected' : ''}>${durTxt(m)}</option>`).join('')}</select></label><span class="note" style="margin:0">시작 시간을 넣으면 끝나는 시간이 자동으로 맞춰져요</span></div>
-    <div class="addrow"><label class="il">회차 N<input type="number" data-cf="cyn" min="1" max="60" inputmode="numeric" value="${N || ''}" placeholder="안 셈" style="width:5em"></label><label class="il">1회차 날짜<input type="date" data-cf="cys" value="${esc(r.cyc?.start || '')}"></label><button class="mini" data-act="cysave" data-id="${rid}">회차 저장</button></div>
-    <p class="note" style="margin:4px 0 0">수업할 때마다 1/N, 2/N … N/N 다음은 다시 1/N이에요. 1회차 날짜는 지금 묶음의 첫 수업 날짜를 넣어요.</p>
+  return `${calHTML()}<p class="note">날짜를 누르면 시간표가 열리고, 시간을 누르면 수업을 예약해요. 이름이 흐린 수업은 끝난 수업이에요.</p>
+  <h2>학생별 회차·지난 수업</h2><ul class="adm">${byName().map(r => { const rid = esc(r.id);
+    const slots = (r.sched || []).map((x, i) => ({ ...x, i })).filter(x => !(x.end && x.end < today())).sort((a, b) => (a.d + 6) % 7 - (b.d + 6) % 7 || String(a.s).localeCompare(String(b.s)));
+    const cs = (r.courses || []).map((c, i) => ({ c, i })).filter(x => !(x.c.end && x.c.end < today())), offs = (r.off || []).filter(d => d >= today()).sort();
+    return `<li data-rid="${rid}"><div class="ah"><b>${esc(r.name)}</b><span class="sp"><button class="mini pri" data-lk="new" data-rid="${rid}">수업 예약</button></span></div>
     ${cycleHTML(r)}
-    <div class="note" style="margin-top:8px">정규 수업</div><div class="slots">${slots.map(x => `<span class="slot">매주 ${DOW[x.d]} ${esc(x.s)}~${esc(x.e)}<button data-act="cdel" data-id="${rid}" data-i="${x.i}" aria-label="수업 삭제">×</button></span>`).join('')}${(r.courses || []).map((c, i) => { const lb = courseLabel(c, r); return `<span class="slot ${lb.endsWith('끝남') ? 'done' : ''}">${lb}<button data-act="ccdel" data-id="${rid}" data-i="${i}" aria-label="수업 삭제">×</button></span>`; }).join('') || (slots.length ? '' : '<span class="note" style="margin:0">아직 없어요</span>')}</div>
-    <div class="addrow"><span class="il">요일</span><span class="dtgs">${dbtn}</span></div>
-    <div class="addrow"><label class="il">시작일<input type="date" data-cf="cs" value="${today()}"></label>${timeSel('s', '16:00')}<span>~</span>${timeSel('e', addMin('16:00', D))}<button class="mini pri" data-act="cadd" data-id="${rid}">수업 추가</button></div>
-    <p class="note" style="margin:4px 0 0">요일을 여러 개 고를 수 있어요. 휴강한 날은 회차에서 빠지고, 보강은 한 회로 세요.</p>
-    <div class="note" style="margin-top:12px">날짜별 변경 (휴강·보강)</div><div class="slots">${exs.map(x => x.off ? `<span class="slot off">${md(x.d)} 휴강<button data-act="xoff" data-id="${rid}" data-d="${esc(x.d)}" aria-label="휴강 취소">×</button></span>` : `<span class="slot ex">${md(x.d)} ${esc(x.s)}~${esc(x.e)} 보강<button data-act="xdel" data-id="${rid}" data-i="${x.i}" aria-label="보강 취소">×</button></span>`).join('') || '<span class="note" style="margin:0">없어요</span>'}</div>
-    <div class="addrow"><input type="date" data-cf="xd" value="${today()}" aria-label="날짜"><select data-cf="xk" aria-label="종류"><option value="off">휴강</option><option value="ex">보강</option></select>${timeSel('xs', '16:00')}<span>~</span>${timeSel('xe', addMin('16:00', D))}<button class="mini" data-act="xadd" data-id="${rid}">추가</button></div></li>`; }).join('')}</ul>`;
+    ${slots.length || cs.length ? `<div class="note">매주 계속되는 수업</div><div class="slots">${slots.map(x => `<span class="slot">매주 ${DOW[x.d]} ${esc(x.s)}~${esc(x.e)}<button data-act="cdel" data-id="${rid}" data-i="${x.i}" aria-label="지난 기록까지 삭제">×</button></span>`).join('')}${cs.map(({ c, i }) => { const lb = courseLabel(c, r); return `<span class="slot ${lb.endsWith('끝남') ? 'done' : ''}">${lb}<button data-act="ccdel" data-id="${rid}" data-i="${i}" aria-label="지난 기록까지 삭제">×</button></span>`; }).join('')}</div><p class="note" style="margin:4px 0 0">×는 지난 수업 기록까지 지워요. 앞으로의 수업만 끝내려면 달력에서 그 수업을 눌러 [이후 반복 모두 취소]를 누르세요.</p>` : ''}
+    ${offs.length ? `<div class="note">휴강</div><div class="slots">${offs.map(d => `<span class="slot off">${md(d)} 휴강<button data-act="xoff" data-id="${rid}" data-d="${esc(d)}" aria-label="휴강 취소">×</button></span>`).join('')}</div>` : ''}
+    <details><summary>회차 설정</summary><div class="addrow"><label class="il">회차 N<input type="number" data-cf="cyn" min="1" max="60" inputmode="numeric" value="${cycN(r) || ''}" placeholder="안 셈" style="width:5em"></label><label class="il">1회차 날짜<input type="date" data-cf="cys" value="${esc(r.cyc?.start || '')}"></label><button class="mini" data-act="cysave" data-id="${rid}">회차 저장</button></div>
+    <p class="note" style="margin:4px 0 0">수업할 때마다 1/N, 2/N … N/N 다음은 다시 1/N이에요. 1회차 날짜는 지금 묶음의 첫 수업 날짜를 넣어요.</p></details></li>`; }).join('')}</ul>`;
 }
+
+/* ---------- 수업 시간표·예약 창 ---------- */
+const lkd = document.createElement('dialog'); lkd.id = 'lk'; document.body.append(lkd);
+lkd.addEventListener('close', () => { S.lk = null; lkd.innerHTML = ''; });
+const lkOpen = () => { if (!lkd.open) lkd.showModal(); };
+const kTime = hm => { const [h, m] = hm.split(':'); return `${+h < 12 ? '오전' : '오후'} ${+h % 12 || 12}:${m}`; };
+const p2 = n => String(n).padStart(2, '0');
+function lkDay(d, at) {
+  const same = S.lk?.v === 'day' && S.lk.d === d, top = same ? lkd.querySelector('.lkb')?.scrollTop : null;
+  S.lk = { v: 'day', d };
+  const L = dayMap(d, d)[d] || [], hs = L.map(l => Math.floor(hmMin(l.s) / 30)), a = Math.min(16, ...hs), rowsN = Array.from({ length: 48 - a }, (_, i) => a + i);
+  lkd.className = 'lkday';
+  lkd.innerHTML = `<div class="lkh"><button data-lk="day" data-d="${shift(d, -1)}" aria-label="전날">◀</button><b>${md(d)}</b><button data-lk="day" data-d="${shift(d, 1)}" aria-label="다음 날">▶</button><button class="sp" data-lk="close">닫기</button></div>
+  <div class="lkb">${rowsN.map(i => { const t = `${p2(Math.floor(i / 2))}:${i % 2 ? '30' : '00'}`, here = L.filter((_, k) => hs[k] === i);
+    return `<div class="lkr" data-i="${i}"><button class="lkt" data-lk="new" data-d="${d}" data-s="${t}" aria-label="${t} 수업 예약">${t}${here.length ? '<span>+</span>' : ''}</button>${here.map(l => `<button class="lkl${isPast(l) ? ' y' : ''}" data-lk="edit" data-rid="${esc(l.rid)}" data-d="${d}" data-src="${l.src}" data-ref="${esc(l.ref)}"><b>${esc(l.name)}</b><span>${esc(l.s)}~${esc(l.e)}${nthTxt(l)}${isPast(l) ? ' · 완료' : ''}</span>${l.memo ? `<span>${esc(l.memo)}</span>` : ''}</button>`).join('')}</div>`; }).join('')}</div>`;
+  lkOpen();
+  const box = lkd.querySelector('.lkb');
+  if (top != null) box.scrollTop = top;
+  else { const el = box.querySelector(`[data-i="${at ? Math.floor(hmMin(at) / 30) : Math.min(28, ...hs)}"]`); if (el) box.scrollTop = el.offsetTop - box.offsetTop; }
+}
+function lkForm(o) {
+  const ed = !!o.ref, r = S.roster.find(x => x.id === o.rid), l = ed ? lessonsOn(r, o.d).find(x => x.src === o.src && x.ref === o.ref) : null;
+  if (ed && !l) return lkDay(o.d);
+  const s = l ? l.s : o.s || '16:00', D = l ? hmMin(l.e) - hmMin(l.s) : durOf(r), [h, m] = s.split(':').map(Number);
+  const mins = [...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), m])].sort((a, b) => a - b), durs = [...new Set([30, 40, 50, 60, 80, 90, 100, 120, 150, 180, 240, D])].sort((a, b) => a - b);
+  const many = l && (l.src === 'sched' || l.src === 'course' || (l.g && (r.les || []).some(x => x.g === l.g && x.d > o.d))), past = l && isPast({ d: o.d, ...l });
+  S.lk = { v: 'form', ...o, ed, l, days: new Set([pd(o.d).getDay()]) };
+  lkd.className = 'lkform';
+  lkd.innerHTML = `<div class="lkh"><button data-lk="day" data-d="${o.d}">← 시간표</button><b>${ed ? '수업 변경' : '수업 예약'}</b><button class="sp" data-lk="close">닫기</button></div>
+  <div class="lkb pad">
+    ${ed ? `<p class="lkn">${esc(r.name)}</p>` : `<label>학생<select id="lkrid"><option value="">학생을 골라요</option>${byName().map(x => `<option value="${esc(x.id)}"${x.id === o.rid ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`}
+    <div class="lk2"><label>날짜<input type="date" id="lkd0" value="${o.d}"></label>
+    <label class="lkw">시작 시간<span class="lktm"><select id="lkh" aria-label="시">${Array.from({ length: 24 }, (_, i) => `<option value="${p2(i)}"${i === h ? ' selected' : ''}>${i < 12 ? '오전' : '오후'} ${i % 12 || 12}시</option>`).join('')}</select><select id="lkm" aria-label="분">${mins.map(i => `<option value="${p2(i)}"${i === m ? ' selected' : ''}>${p2(i)}분</option>`).join('')}</select></span></label>
+    <label>수업 길이<select id="lkdur">${durs.map(x => `<option value="${x}"${x === D ? ' selected' : ''}>${durTxt(x)}</option>`).join('')}</select></label></div>
+    ${ed ? '' : `<label class="ck"><input type="checkbox" id="lkrep"> 반복 예약</label>
+    <div id="lkrbox" hidden><div class="dtgs">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button type="button" class="dtg" data-lk="dow" data-n="${i}" aria-pressed="${S.lk.days.has(i)}">${DOW[i]}</button>`).join('')}</div>
+    <div class="lk2"><label>언제까지<select id="lkend"><option value="n">반복 횟수</option><option value="d">반복 종료일</option><option value="w">매주 계속</option></select></label>
+    <label id="lknw">반복 횟수<select id="lkn">${Array.from({ length: 60 }, (_, i) => `<option value="${i + 1}"${i + 1 === (cycN(r || {}) || 4) ? ' selected' : ''}>${i + 1}회</option>`).join('')}</select></label>
+    <label id="lkuw" hidden>반복 종료일<input type="date" id="lku" value="${shift(o.d, 28)}"></label></div></div>`}
+    <label id="lkmw">학생에게 전하는 메모<textarea id="lkmemo" maxlength="200" rows="2" placeholder="학생·학부모 화면의 수업 탭에 보여요">${esc(l?.memo || '')}</textarea></label>
+    <p class="note" id="lkpv"></p><p class="err" id="lkerr" role="alert"></p>
+  </div>
+  <div class="lkf">${ed ? `<button class="pri" data-lk="save">저장</button>${past && !l.done ? '' : `<button data-lk="done">${l.done ? '완료 취소' : '수업 완료'}</button>`}<button class="danger" data-lk="cancel">이 수업 취소</button>${many ? '<button class="danger" data-lk="cancelall">이후 반복 모두 취소</button>' : ''}` : '<button class="pri" data-lk="save">수업 예약</button><button data-lk="savedone">수업 완료</button>'}</div>`;
+  lkOpen(); lkPreview();
+}
+/* 예약 창에 적힌 값 → 만들 수업 날짜들 */
+function lkRead() {
+  const v = id => $('#' + id)?.value || '', s = `${v('lkh')}:${v('lkm')}`, dur = +v('lkdur') || 60, e = addMin(s, dur), d = v('lkd0'), rep = !!$('#lkrep')?.checked, end = v('lkend');
+  const o = { rid: S.lk.ed ? S.lk.rid : v('lkrid'), d, s, e, dur, memo: v('lkmemo').trim().slice(0, 200), rep, weekly: rep && end === 'w', days: [...S.lk.days], dates: d ? [d] : [] };
+  if (!d) o.err = '날짜를 골라 주세요.';
+  else if (e <= s) o.err = '시작 시간을 확인해 주세요.';
+  else if (rep) {
+    if (!o.days.length) o.err = '반복할 요일을 골라 주세요.';
+    else if (o.weekly) o.dates = courseDates({ days: o.days, start: d }, [], shift(d, 6)).map(x => x.d);
+    else { const u = v('lku');
+      if (end === 'd' && (!u || u < d)) o.err = '반복 종료일을 확인해 주세요.';
+      else if (end === 'd' && u > shift(d, 366)) o.err = '반복 종료일은 1년 안으로 골라 주세요.';
+      else o.dates = courseDates({ days: o.days, start: d, ...(end === 'n' ? { count: +v('lkn') } : {}) }, [], u).map(x => x.d);
+      if (!o.err && !o.dates.length) o.err = '그 기간에는 고른 요일이 없어요.'; } }
+  return o;
+}
+function lkPreview() {
+  if (S.lk?.v !== 'form') return; const o = lkRead(), el = $('#lkpv'); $('#lkerr').textContent = '';
+  if ($('#lkrep')) { $('#lkrbox').hidden = !o.rep; $('#lknw').hidden = $('#lkend').value !== 'n'; $('#lkuw').hidden = $('#lkend').value !== 'd'; $('#lkmw').hidden = o.weekly; lkd.querySelector('[data-lk=savedone]').hidden = o.rep; }
+  if (o.err) { el.textContent = o.err; return; }
+  const t = `${kTime(o.s)} ~ ${kTime(o.e)}`, n = o.dates.length;
+  el.textContent = o.weekly ? `매주 ${dayList(o.days)} ${t}, ${md(o.dates[0])}부터 계속` : n > 1 ? `모두 ${n}회 · ${t} · ${o.dates.slice(0, 8).map(md).join(', ')}${n > 8 ? ` … ${md(o.dates[n - 1])}` : ''}` : `${md(o.dates[0])} ${t}`;
+}
+/* 매주 계속되는 수업·예전 보강에서 하루를 떼어 낸 결과 */
+function lkDetach(r, o) {
+  if (o.src === 'les') return { les: (r.les || []).filter(x => x.id !== o.ref) };
+  if (o.src === 'extra') return { extra: (r.extra || []).filter((_, i) => String(i) !== o.ref) };
+  return { skip: [...new Set([...(r.skip || []), `${o.d}|${o.src}|${o.ref}`])] };
+}
+async function lkSave(btn, done) {
+  const K = S.lk, o = lkRead(), err = $('#lkerr'), r = S.roster.find(x => x.id === o.rid);
+  if (!r) { err.textContent = '학생을 골라 주세요.'; return; }
+  if (o.err) { err.textContent = o.err; return; }
+  const taken = (d, skip) => lessonsOn(r, d).some(l => l.s === o.s && !(skip && d === skip.d && l.src === skip.src && l.ref === skip.ref)), mk = (d, x) => ({ id: uid('l'), d, s: o.s, e: o.e, ...(o.memo ? { memo: o.memo } : {}), ...x });
+  let upd;
+  if (K.ed) {
+    if (taken(o.d, K)) { err.textContent = '그 시간에 이미 이 학생 수업이 있어요.'; return; }
+    const g = K.l.g || (K.src === 'course' ? K.ref : ''), dn = done ?? K.l.done, det = lkDetach(r, K);
+    upd = { ...det, les: [...(det.les || r.les || []), mk(o.d, { ...(K.src === 'les' ? { id: K.ref } : {}), ...(g ? { g } : {}), ...(dn ? { done: true } : {}) })] };
+  } else if (o.weekly) {
+    if (o.dates.some(d => taken(d))) { err.textContent = '그 시간에 이미 이 학생 수업이 있어요.'; return; }
+    upd = { dur: o.dur, courses: [...(r.courses || []), { id: uid('c'), days: o.days, s: o.s, e: o.e, start: o.d, count: 0 }] };
+  } else {
+    const free = o.dates.filter(d => !taken(d)), g = o.rep ? uid('g') : '';
+    if (free.length < o.dates.length) { err.textContent = `이미 이 학생 수업이 있는 날이 있어요: ${o.dates.filter(d => taken(d)).slice(0, 5).map(md).join(', ')}`; return; }
+    upd = { dur: o.dur, les: [...(r.les || []), ...free.map(d => mk(d, { ...(g ? { g } : {}), ...(done ? { done: true } : {}) }))] };
+  }
+  await lkWrite(r.id, upd, btn, o.dates[0], o.s);
+}
+async function lkWrite(rid, upd, btn, d, at) {
+  if (await save(() => updateDoc(doc(db, 'roster', rid), upd), btn)) { S.cm = d.slice(0, 7); adminRefresh(); lkDay(d, at); }
+  else if ($('#lkerr')) $('#lkerr').textContent = '저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+}
+function lkCancel(btn, all) {
+  const K = S.lk, r = S.roster.find(x => x.id === K.rid); if (!r) return;
+  let upd;
+  if (!all) {
+    const weekly = lessonsOn(r, K.d).filter(l => l.src === 'sched' || l.src === 'course');
+    upd = (K.src === 'sched' || K.src === 'course') && weekly.length === 1 ? { off: [...new Set([...(r.off || []), K.d])] } : lkDetach(r, K);
+  } else {
+    const g = K.src === 'course' ? K.ref : K.l.g, end = shift(K.d, -1);
+    upd = {};
+    if (g) upd.les = (r.les || []).filter(x => !(x.g === g && x.d >= K.d));
+    if (K.src === 'course' || (r.courses || []).some(c => c.id && c.id === g)) upd.courses = (r.courses || []).map((c, i) => (c.id || String(i)) === g ? { ...c, end } : c);
+    if (K.src === 'sched') upd.sched = (r.sched || []).map((x, i) => String(i) === K.ref ? { ...x, end } : x);
+  }
+  return lkWrite(r.id, upd, btn, K.d, K.l.s);
+}
+document.addEventListener('click', e => {
+  if (e.target === lkd) { lkd.close(); return; }
+  const t = e.target.closest('[data-lk]'); if (!t) return; const x = t.dataset, k = x.lk;
+  if (k === 'mon') { const c = pd(S.cm + '-01'); S.cm = +x.n ? ymd(new Date(c.getFullYear(), c.getMonth() + +x.n, 1)).slice(0, 7) : today().slice(0, 7); adminRefresh(); }
+  else if (k === 'time') { S.ctime = !S.ctime; adminRefresh(); }
+  else if (k === 'day') lkDay(x.d);
+  else if (k === 'close') lkd.close();
+  else if (k === 'new') lkForm({ d: x.d || today(), s: x.s, rid: x.rid || '' });
+  else if (k === 'edit') lkForm({ rid: x.rid, d: x.d, src: x.src, ref: x.ref });
+  else if (k === 'dow') { const n = +x.n; S.lk.days.has(n) ? S.lk.days.delete(n) : S.lk.days.add(n); t.setAttribute('aria-pressed', S.lk.days.has(n)); lkPreview(); }
+  else if (k === 'save') lkSave(t);
+  else if (k === 'savedone') lkSave(t, true);
+  else if (k === 'done') lkSave(t, !S.lk.l.done);
+  else if (k === 'cancel') arm(t, () => lkCancel(t), '한 번 더 누르면 취소');
+  else if (k === 'cancelall') arm(t, () => lkCancel(t, true), '한 번 더 누르면 모두 취소');
+});
+lkd.addEventListener('change', e => {
+  if (e.target.id === 'lkrid') { const r = S.roster.find(x => x.id === e.target.value); if (r) { const D = String(durOf(r)), el = $('#lkdur'); if (![...el.options].some(o => o.value === D)) el.add(new Option(durTxt(+D), D)); el.value = D; if (cycN(r)) $('#lkn').value = cycN(r); } }
+  if (e.target.id === 'lkd0' && e.target.value && !S.lk.ed && !$('#lkrep').checked) { S.lk.days = new Set([pd(e.target.value).getDay()]); lkd.querySelectorAll('.dtg').forEach(b => b.setAttribute('aria-pressed', S.lk.days.has(+b.dataset.n))); }
+  lkPreview();
+});
 function overviewHTML() {
   if (!S.roster.length) return '<p class="empty">먼저 [학생·학부모] 탭에서 학생을 추가해 주세요.</p>';
   const days = Array.from({ length: 7 }, (_, i) => shift(S.ovEnd, i - 6)), td = today();
@@ -684,7 +862,7 @@ function overviewHTML() {
 function adminRefresh() {
   for (const set of [S.sel, S.qsel]) for (const id of [...set]) if (!S.roster.find(r => r.id === id)) set.delete(id);
   if (S.tab === 'ov') { $('#ovbody').innerHTML = overviewHTML(); return; }
-  if (S.tab === 'cl') { $('#clbody').innerHTML = classHTML(); return; }
+  if (S.tab === 'cl') { $('#clbody').innerHTML = classHTML(); if (S.lk?.v === 'day') lkDay(S.lk.d); return; }
   if (S.tab === 'bk') { bankRefresh(); return; }
   if (S.tab === 'hw') {
     const pend = [];
@@ -902,7 +1080,6 @@ document.addEventListener('click', async e => {
     }, t), '한 번 더 누르면 복사');
     return;
   }
-  if (t.classList.contains('dtg')) { t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') !== 'true'); return; }
   if (t.dataset.stab) { S.stab = t.dataset.stab; S.quiz = null; S.wnEdit = null; refresh(true); return; }
   if (t.dataset.ov) { S.tab = 'hw'; S.day = t.dataset.ov; adminFrame(); adminRefresh(); window.scrollTo(0, 0); return; }
   if (t.dataset.ovw) { const n = +t.dataset.ovw; S.ovEnd = n === 0 ? today() : shift(S.ovEnd, n); adminRefresh(); return; }
@@ -930,26 +1107,15 @@ document.addEventListener('click', async e => {
     if (v) notes[id] = { text: v.slice(0, 500), at: Date.now() }; else delete notes[id];
     if (await saveMine({ ...(cur?.done || {}) }, notes, t)) { S.noteOpen = null; refresh(true); }
   }
-  else if (a === 'cadd' || a === 'xadd') {
-    const li = t.closest('li[data-rid]'), r = S.roster.find(x => x.id === id); if (!li || !r) return;
-    const v = n => li.querySelector(`[data-cf=${n}]`)?.value || '';
-    const warn = m => { const o = t.textContent; t.textContent = m; setTimeout(() => { if (t.isConnected) t.textContent = o; }, 2000); };
-    if (a === 'cadd') { const days = [...li.querySelectorAll('.dtg[aria-pressed=true]')].map(b => +b.dataset.cd), s = v('s'), e = v('e'), start = v('cs'), cnt = 0;
-      if (!days.length) return warn('요일을 골라요'); if (!s || !e || e <= s) return warn('시간 확인'); if (!start) return warn('시작일 확인');
-      await save(() => updateDoc(doc(db, 'roster', id), { courses: [...(r.courses || []), { id: uid('c'), days, s, e, start, count: cnt }] }), t); }
-    else { const d = v('xd'); if (!d) return warn('날짜 확인');
-      if (v('xk') === 'off') await save(() => updateDoc(doc(db, 'roster', id), { off: [...new Set([...(r.off || []), d])] }), t);
-      else { const s = v('xs'), e = v('xe'); if (!s || !e || e <= s) return warn('시간 확인'); await save(() => updateDoc(doc(db, 'roster', id), { extra: [...(r.extra || []), { date: d, s, e }] }), t); } }
-  }
   else if (a === 'cysave') {
     const li = t.closest('li[data-rid]'); if (!li) return;
     const n = Math.min(60, Math.max(0, parseInt(li.querySelector('[data-cf=cyn]')?.value, 10) || 0)), start = li.querySelector('[data-cf=cys]')?.value || '';
     if (await save(() => updateDoc(doc(db, 'roster', id), { cyc: { n, start } }), t)) { const o = t.textContent; t.textContent = '저장했어요'; setTimeout(() => { if (t.isConnected) t.textContent = o; }, 1500); }
   }
-  else if (a === 'cdel' || a === 'ccdel' || a === 'xdel' || a === 'xoff') {
+  else if (a === 'cdel' || a === 'ccdel' || a === 'xoff') {
     const r = S.roster.find(x => x.id === id); if (!r) return; const i = +t.dataset.i;
-    const upd = a === 'cdel' ? { sched: (r.sched || []).filter((_, k) => k !== i) } : a === 'ccdel' ? { courses: (r.courses || []).filter((_, k) => k !== i) } : a === 'xdel' ? { extra: (r.extra || []).filter((_, k) => k !== i) } : { off: (r.off || []).filter(d => d !== t.dataset.d) };
-    await save(() => updateDoc(doc(db, 'roster', id), upd));
+    const upd = a === 'cdel' ? { sched: (r.sched || []).filter((_, k) => k !== i) } : a === 'ccdel' ? { courses: (r.courses || []).filter((_, k) => k !== i) } : { off: (r.off || []).filter(d => d !== t.dataset.d) };
+    if (a === 'xoff') await save(() => updateDoc(doc(db, 'roster', id), upd)); else arm(t, () => save(() => updateDoc(doc(db, 'roster', id), upd)), '삭제?');
   }
   else if (a === 'bsub') {
     const q = S.bank.find(x => x.id === id); if (!q || !S.profile) return;
@@ -1025,13 +1191,9 @@ document.addEventListener('click', async e => {
   }
 });
 function updLeft() { const qz = S.quizzes.find(q => q.id === S.quiz), el = $('#qleft'); if (!qz || !el) return; const A = S.qans[qz.id] || []; const left = qz.qs.filter((_, i) => A[i] == null || A[i] === '').length; el.textContent = `${left ? `아직 안 푼 문제 ${left}개` : '모두 풀었어요.'} 제출하면 고칠 수 없어요.`; }
-function fillEnd(li, which) {
-  const r = S.roster.find(x => x.id === li?.dataset.rid); if (!r) return; const D = +li.querySelector('[data-cf=dur]')?.value || durOf(r);
-  for (const [a, b] of which) { const st = li.querySelector(`[data-cf=${a}]`), en = li.querySelector(`[data-cf=${b}]`); if (st?.value && en) setTime(li, b, addMin(st.value, D)); }
-}
 document.addEventListener('input', e => {
   if (e.target.dataset?.bq) { (S.bans[e.target.dataset.bq] || (S.bans[e.target.dataset.bq] = []))[+e.target.dataset.bi] = e.target.value; return; }
-  const cf = e.target.dataset?.cf; if (cf === 's' || cf === 'xs') { fillEnd(e.target.closest('li[data-rid]'), cf === 's' ? [['s', 'e']] : [['xs', 'xe']]); return; } const i = e.target.dataset?.qi; if (i != null && S.quiz) { (S.qans[S.quiz] || (S.qans[S.quiz] = []))[+i] = e.target.value; updLeft(); } });
+  const i = e.target.dataset?.qi; if (i != null && S.quiz) { (S.qans[S.quiz] || (S.qans[S.quiz] = []))[+i] = e.target.value; updLeft(); } });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('#viewer')) closeViewer();
   if (e.target.id === 'edv' && e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-act="esave"]')?.click(); }
@@ -1050,11 +1212,6 @@ document.addEventListener('change', async e => {
     if (e.target.dataset.rc) { const c = e.target.dataset.rc; for (const x of CATS[c]) e.target.checked ? set.add(c + '/' + x) : set.delete(c + '/' + x); }
     else e.target.checked ? set.add(e.target.dataset.rs) : set.delete(e.target.dataset.rs);
     save(() => updateDoc(doc(db, 'roster', r.id), { range: [...set] })); return; }
-  if (e.target.dataset?.tf) { const li = e.target.closest('li[data-rid]'), cf = e.target.dataset.tf; if (!li) return;
-    const h = li.querySelector(`select[data-tf=${cf}][data-p=h]`).value, m = li.querySelector(`select[data-tf=${cf}][data-p=m]`).value;
-    setTime(li, cf, `${h}:${m}`); if (cf === 's') fillEnd(li, [['s', 'e']]); if (cf === 'xs') fillEnd(li, [['xs', 'xe']]); return; }
-  if (e.target.dataset?.cf === 's' || e.target.dataset?.cf === 'xs') fillEnd(e.target.closest('li[data-rid]'), e.target.dataset.cf === 's' ? [['s', 'e']] : [['xs', 'xe']]);
-  if (e.target.dataset?.cf === 'dur') { const li = e.target.closest('li[data-rid]'); fillEnd(li, [['s', 'e'], ['xs', 'xe']]); if (li) save(() => updateDoc(doc(db, 'roster', li.dataset.rid), { dur: +e.target.value })); }
   if (e.target.id === 'pvsel') { S.prev = e.target.value; adminRefresh(); }
   if (e.target.id === 'fd' && e.target.value) { S.day = e.target.value; S.editing = null; adminRefresh(); }
   if (e.target.dataset?.qf === 'type') { syncDraft(); $('#qb').innerHTML = qBuilderHTML(); }
