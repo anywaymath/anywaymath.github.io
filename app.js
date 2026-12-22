@@ -320,15 +320,26 @@ function classTabHTML(rid, mode) {
 function wnOf(rid) { const o = {}; for (const s of S.subs) if (s.rid === rid) for (const [k, v] of Object.entries(s.wn || {})) if (!o[k] || (v.at || 0) > (o[k].at || 0)) o[k] = v; return o; }
 function wnxOf(rid) { const m = {}; for (const s of S.subs) if (s.rid === rid) for (const x of s.wnx || []) if (!m[x.id] || (x.at || 0) > (m[x.id].at || 0)) m[x.id] = x; return Object.values(m).sort((a, b) => (b.at || 0) - (a.at || 0)); }
 /* ---------- 빈칸 문제 은행 ---------- */
-// 대분류·소분류: 교재 한글 파일(폴더·파일) 기준. 목록에 없는 분류를 가진 기존 문제는 아래 mergeCats가 '(기존)' 소분류로 붙여서 그대로 보여 줘요.
-/* 문제은행 대분류 → 소분류 (수학과외 교재 확통·미적분·대수의 초급·중급 폴더 기준) */
-const BASE_CATS = {"확률과 통계":["초급 1. 경우의 수","초급 2. 확률","초급 3. 통계","중급 1. 경우의 수","중급 경우의 수 추가","중급 2. 확률","중급 3. 통계"],"미적분":["초급 1 함수의 극한과 연속","초급 2.1 미분계수와 미분가능성","초급 2.2 접선·증가감소·극대극소·최대최소","초급 2.3 다항함수와 위치·속도·가속도","초급 3.1 부정적분과 정적분","초급 3.2 정적분이 포함된 등식과 넓이","중급 1. 함수의 극한","중급 2. 미분(1)","중급 2. 미분(2)","중급 적분(1)","중급 적분(2)","중급 미분안","중급 적분안","중급 전범위1","중급 전범위2","중급 전범위3","중급 전범위4"],"대수":["초급 1. 지수·로그","초급 2.1 삼각함수","초급 2.2 사인·코사인법칙","초급 3 수열","초급 3.4 수열의 귀납적 정의","중급 1.1 지수","중급 2.3 삼각함수","중급 3 수열"]};
+/* 대분류·소분류는 문제은행에 실제로 있는 문제에서 만들어요. 문제가 없는 소분류는 안 보이고, 문제가 들어오면 저절로 생겨요. */
+const CAT_ORDER = ['확률과 통계', '미적분', '대수'];
 let CATS = mergeCats([]);
 function mergeCats(bank) {
-  const o = {}; for (const [c, subs] of Object.entries(BASE_CATS)) o[c] = [...subs];
+  const o = {}; for (const c of CAT_ORDER) if (bank.some(q => q.cat === c && q.sub)) o[c] = [];
   for (const q of bank) { if (!q.cat || !q.sub) continue; if (!o[q.cat]) o[q.cat] = []; if (!o[q.cat].includes(q.sub)) o[q.cat].push(q.sub); }
   if (!Object.keys(o).length) o['기타'] = ['전범위'];
   return o;
+}
+const hasCat = k => Object.entries(CATS).some(([c, subs]) => subs.some(x => c + '/' + x === k)); // k: '대분류/소분류'
+const subOpts = c => (CATS[c] || []).map(x => `<option>${x}</option>`).join('');
+const filterOpts = () => `<option value="">전체</option>${Object.keys(CATS).map(c => `<optgroup label="${c}"><option value="${c}">${c} 전체</option>${CATS[c].map(x => `<option value="${c}/${x}">${x}</option>`).join('')}</optgroup>`).join('')}`;
+/* 문제가 들어오거나 지워져 분류가 바뀌면, 열려 있는 문제은행 화면의 고르기 칸도 맞춰요(고른 값은 남겨요). */
+function catsSync() {
+  const sig = JSON.stringify(CATS), f = $('#bkfilter'); if (!f || f.dataset.sig === sig) return;
+  const c = $('#bcat'), b = $('#bsub'), c0 = c.value, b0 = b.value;
+  c.innerHTML = Object.keys(CATS).map(x => `<option>${x}</option>`).join(''); if (CATS[c0]) c.value = c0;
+  b.innerHTML = subOpts(c.value); if (CATS[c.value].includes(b0)) b.value = b0;
+  f.innerHTML = filterOpts(); f.value = S.bkf || ''; if (f.selectedIndex < 0) { S.bkf = ''; f.value = ''; }
+  f.dataset.sig = sig;
 }
 /* 객관식(개념 빈칸) 문제: 문제 글에 ①~⑤로 시작하는 줄이 있으면 보기로 보여 줘요. */
 const MC_RE = /^\s*([①②③④⑤])\s*(.*)$/;
@@ -630,7 +641,7 @@ function adminFrame() {
   } else if (S.tab === 'cl') {
     tb.innerHTML = `<div id="clbody"></div>`;
   } else if (S.tab === 'bk') {
-    const cats = Object.keys(CATS), c0 = S.bdraft.cat || cats[0];
+    const cats = Object.keys(CATS), c0 = CATS[S.bdraft.cat] ? S.bdraft.cat : cats[0];
     S.bedit = null; S.bdraft.keep = false; S.bdraft.img = '';
     tb.innerHTML = `<div class="panel"><h2 style="margin-top:0">지금 문제 내기</h2><p class="note" style="margin-top:0">고른 학생에게 바로 빈칸 문제가 나가요. 학생마다 아래 '학생별 출제 범위'에서, 안 푼 문제·틀린 문제부터 골라요. 학생이 앱을 열면 보여요.</p>
     <fieldset class="pick"><legend>받을 학생</legend><div class="chips" id="bpwho"></div></fieldset>
@@ -645,7 +656,7 @@ function adminFrame() {
     <div class="panel"><h2 style="margin-top:0">교재 문제 한꺼번에 넣기</h2><p class="note" style="margin-top:0">선생님으로 로그인하면 교재(확통·미적분·대수 초급·중급) 개념 빈칸 객관식 문제가 저절로 맞춰져요. 버튼은 다시 확인하고 싶을 때만 누르세요. 여러 번 눌러도 괜찮아요.</p><div class="row"><button type="button" class="pri" data-bact="import">교재 문제 가져오기</button><span class="note" id="bimsg" role="status"></span></div></div>
     <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 2문제가 자동으로 나가요. 아무것도 체크하지 않으면 문제은행 전체에서 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
     <h2>빈칸 퀴즈 결과 (오늘 · 아직 안 끝난 것)</h2><ul class="adm" id="bkres"></ul>
-    <h2>문제 목록</h2><div class="row" style="margin-top:0"><select id="bkfilter" style="width:auto"><option value="">전체</option>${cats.map(c => `<optgroup label="${c}"><option value="${c}">${c} 전체</option>${CATS[c].map(x => `<option value="${c}/${x}">${x}</option>`).join('')}</optgroup>`).join('')}</select></div><ul class="adm" id="bklist"></ul>`;
+    <h2>문제 목록</h2><div class="row" style="margin-top:0"><select id="bkfilter" style="width:auto">${filterOpts()}</select></div><ul class="adm" id="bklist"></ul>`;
     renderBlanks([{ l: '', a: '' }]);
   } else if (S.tab === 'hw') {
     tb.innerHTML = `<div id="inbox"></div><form class="panel" id="hwf"><h2 style="margin-top:0">수학 숙제 내기</h2>
@@ -676,7 +687,7 @@ function renderBlanks(list) {
 }
 function bankForm(q) {
   S.bedit = q ? q.id : null; S.bdraft.img = ''; S.bdraft.keep = !!q?.hasImg; $('#bimgin').value = '';
-  const cat = q && CATS[q.cat] ? q.cat : S.bdraft.cat || Object.keys(CATS)[0];
+  const cat = q && CATS[q.cat] ? q.cat : CATS[S.bdraft.cat] ? S.bdraft.cat : Object.keys(CATS)[0];
   $('#bcat').value = cat; $('#bsub').innerHTML = CATS[cat].map(x => `<option>${x}</option>`).join('');
   if (q && CATS[cat].includes(q.sub)) $('#bsub').value = q.sub; else if (!q && S.bdraft.sub && CATS[cat].includes(S.bdraft.sub)) $('#bsub').value = S.bdraft.sub;
   $('#btext').value = q?.text || '';
@@ -688,11 +699,12 @@ function bankForm(q) {
 }
 const readBlanks = () => [...document.querySelectorAll('#bbl [data-bj]')].map(r => ({ l: r.querySelector('[data-bf=l]').value, a: r.querySelector('[data-bf=a]').value }));
 function bankRefresh() {
+  catsSync();
   const bo = $('#bold'), eq = S.bedit && S.bank.find(x => x.id === S.bedit); if (bo && eq && S.bdraft.keep && !S.bdraft.img && !bo.querySelector('img')) bo.innerHTML = bImgTag(eq);
   const all = S.bank.slice().sort((a, b) => (b.at || 0) - (a.at || 0)), f = S.bkf;
   const keep = { ...Object.fromEntries([...document.querySelectorAll('#bkrange details')].map(d => [d.dataset.rid, d.open])) };
-  $('#bkrange').innerHTML = S.roster.length ? byName().map(r => { const set = new Set(r.range || []), n = S.bank.filter(q => set.has(bkey(q))).length;
-    return `<li data-rid="${esc(r.id)}"><details${keep[r.id] ? ' open' : ''} data-rid="${esc(r.id)}"><summary style="margin:0;color:var(--ink)"><b>${esc(r.name)}</b> <span class="note" style="margin:0">${set.size && n ? `${set.size}개 단원 · 문제 ${n}개` : set.size ? `고른 범위에 문제가 없어서 전체 ${S.bank.length}문제에서 나가요 · 범위를 다시 골라 주세요` : `전체 범위 · 문제 ${S.bank.length}개`}</span></summary><div class="rng">${Object.entries(CATS).map(([c, subs]) => { const on = subs.filter(x => set.has(c + '/' + x)).length;
+  $('#bkrange').innerHTML = S.roster.length ? byName().map(r => { const set = new Set(r.range || []), n = S.bank.filter(q => set.has(bkey(q))).length, live = [...set].filter(hasCat).length;
+    return `<li data-rid="${esc(r.id)}"><details${keep[r.id] ? ' open' : ''} data-rid="${esc(r.id)}"><summary style="margin:0;color:var(--ink)"><b>${esc(r.name)}</b> <span class="note" style="margin:0">${set.size && n ? `${live}개 단원 · 문제 ${n}개` : set.size ? `고른 범위에 문제가 없어서 전체 ${S.bank.length}문제에서 나가요 · 범위를 다시 골라 주세요` : `전체 범위 · 문제 ${S.bank.length}개`}</span></summary><div class="rng">${Object.entries(CATS).map(([c, subs]) => { const on = subs.filter(x => set.has(c + '/' + x)).length;
       return `<div class="rg"><label class="ck"><input type="checkbox" data-rc="${c}"${on === subs.length ? ' checked' : ''}${on && on < subs.length ? ' data-mixed="1"' : ''}><b>${c}</b></label>${subs.map(x => `<label class="ck"><input type="checkbox" data-rs="${c}/${x}"${set.has(c + '/' + x) ? ' checked' : ''}>${x}</label>`).join('')}</div>`; }).join('')}</div></details></li>`; }).join('') : '<p class="empty">먼저 학생을 추가해 주세요.</p>';
   document.querySelectorAll('[data-mixed]').forEach(el => { el.indeterminate = true; });
   for (const id of [...S.bsel]) if (!S.roster.some(r => r.id === id)) S.bsel.delete(id);
@@ -1308,7 +1320,7 @@ document.addEventListener('change', async e => {
     const set = new Set(r.range || []);
     if (e.target.dataset.rc) { const c = e.target.dataset.rc; for (const x of CATS[c]) e.target.checked ? set.add(c + '/' + x) : set.delete(c + '/' + x); }
     else e.target.checked ? set.add(e.target.dataset.rs) : set.delete(e.target.dataset.rs);
-    save(() => updateDoc(doc(db, 'roster', r.id), { range: [...set] })); return; }
+    save(() => updateDoc(doc(db, 'roster', r.id), { range: [...set].filter(hasCat) })); return; }
   if (e.target.id === 'pvsel') { S.prev = e.target.value; adminRefresh(); }
   if (e.target.id === 'fd' && e.target.value) { S.day = e.target.value; S.editing = null; adminRefresh(); }
   if (e.target.dataset?.qf === 'type') { syncDraft(); $('#qb').innerHTML = qBuilderHTML(); }
