@@ -187,6 +187,46 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ld.ex summary::after{content:'보강';font-size:11px;color:var(--ok);border:1px solid var(--ok);border-radius:99px;padding:0 6px}
 .cyc{font-size:15px;color:var(--mute);margin:6px 0 0}
 .cyc b{color:var(--ink);font-size:18px}
+/* ----- 문제 화면: 모바일(~599px) · 태블릿(600~1023px) · 데스크탑(1024px~) ----- */
+.qq,.wn{--qf:17px}
+.qq h3{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-size:18px;margin-bottom:8px}
+.qq h3 .src{font-size:13px;font-weight:400;color:var(--mute)}
+.qq .qt,.wn .qt,.tfi .tft,.qq .choices button.full,.qq .bres,.wn .bres{font-size:var(--qf);line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
+/* 수식은 되도록 한 덩어리로 줄을 바꾸고, 화면보다 길 때만 안에서 나눠요 */
+.qq .katex,.wn .katex{display:inline-block;max-width:100%;white-space:normal}
+.tfi .tft{padding-left:1.35em;text-indent:-1.35em}
+.qq .choices button{min-height:48px}
+.qq .choices button.full{padding:8px 14px 8px calc(14px + 1.3em);text-indent:-1.3em;line-height:1.5}
+.qq input{min-height:48px;font-size:var(--qf)}
+.qq .pri{min-height:48px}
+.qq .choices button[aria-pressed=true]{color:light-dark(#fff,#10163d)}
+#qtake{padding-top:16px}
+@media(max-width:599px){
+.panel.qset{background:none;border:0;padding:0}
+.qq .row .pri{flex:1}
+.qq .choices:not(:has(.full)):not(.tf){display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.qq .choices button:not(.full){min-width:0;padding:0}
+}
+@media(min-width:600px){
+.qq,.wn{--qf:18px}
+.qq{padding:20px 22px}
+.tfi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:center}
+.tfi .tft{margin:0}
+.tfi .choices{flex-wrap:nowrap}
+.tfi .choices button{flex:none;width:76px;padding:0}
+.tfi .tfr{text-align:right}
+.qq .choices:has(.full){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.qq .row .pri{min-width:140px}
+.qq .bimg{max-height:480px}
+}
+@media(min-width:1024px){
+.qq,.wn{--qf:19px}
+.qq{padding:24px 28px}
+.qq.split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 32px;align-items:start}
+.qq.split .choices:has(.full){grid-template-columns:minmax(0,1fr)}
+.tfi .choices button{width:88px}
+.qq .bimg{max-height:560px}
+}
 </style>`);
 
 /* ---------- 설치 안내 ---------- */
@@ -430,20 +470,20 @@ function bqHTML(q, rid, d, mode, i) {
     body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? (mc ? '○ 맞았어요!' : '○ 다 맞았어요!') : (mc ? '× 틀렸어요' : '× 틀린 빈칸이 있어요')}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
       return `${esc(l || `빈칸 ${j + 1}`)}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
   else if (mode === 'student' && tf) { const A = S.bans[q.id] || [];
-    body = tf.items.map((it, j) => `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><div class="choices">${['참', '거짓'].map(v => `<button type="button" data-btf="${esc(q.id)}" data-bi="${j}" data-v="${v}" aria-pressed="${A[j] === v}">${v}</button>`).join('')}</div></div>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>전체 제출</button></div>`; }
+    body = tf.items.map((it, j) => `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><div class="choices tf">${['참', '거짓'].map(v => `<button type="button" data-btf="${esc(q.id)}" data-bi="${j}" data-v="${v}" aria-pressed="${A[j] === v}">${v}</button>`).join('')}</div></div>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>전체 제출</button></div>`; }
   else if (mode === 'student' && mc) { const A = S.bans[q.id] || [];
     body = `<div class="choices">${mc.opts.map(o => `<button type="button" class="full" data-bmc="${esc(q.id)}" data-v="${o.c}" aria-pressed="${A[0] === o.c}">${o.c} ${esc(o.t)}</button>`).join('')}</div><div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>제출</button></div>`; }
   else if (mode === 'student') { const A = S.bans[q.id] || [];
     body = labels.map((l, j) => `<label class="bl"><span>${esc(l || `빈칸 ${j + 1}`)}</span><input id="bq_${esc(q.id)}_${j}" data-bq="${esc(q.id)}" data-bi="${j}" value="${esc(A[j] || '')}" autocomplete="off" placeholder="답"></label>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>제출</button></div>`; }
   else body = '<p class="note">아직 안 풀었어요</p>';
   const qtext = tf && (done || mode === 'student') ? tf.stem : mc && !done && mode === 'student' ? mc.stem : bText(q);
-  return `<div class="qq"><h3>${i + 1}번 <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span></h3>${bImgTag(q)}${qtext ? `<p class="qt">${esc(qtext)}</p>` : ''}${body}</div>`;
+  return `<div class="qq ${tf ? '' : 'split'}"><div><h3>${i + 1}번${mode === 'student' && !done ? '' : ` <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span>`}</h3>${bImgTag(q)}${qtext ? `<p class="qt">${esc(qtext)}</p>` : ''}</div><div>${body}</div></div>`;
 }
 function dailyHTML(rid, mode) {
   const r = S.roster.find(x => x.id === rid), sets = openSets(rid), out = [];
   if (!sets.some(d => !d.set) && autoOn(r) && poolFor(r).length) out.push(`<div class="panel"><h2 style="margin-top:0">오늘의 빈칸 퀴즈</h2><p class="note">${mode === 'student' ? '문제를 준비하고 있어요…' : '아직 오늘 문제를 열지 않았어요.'}</p></div>`);
   for (const d of sets) { const qs = (d.qids || []).map(id => S.bank.find(q => q.id === id)).filter(Boolean);
-    out.push(`<div class="panel"><h2 style="margin-top:0">${d.set ? '선생님이 낸 빈칸 퀴즈' : '오늘의 빈칸 퀴즈'}</h2><p class="note" style="margin-top:0">${d.set ? `${setTitle(d)}에 나왔어요.` : '매일 아침 9시에 새 문제가 나와요.'}</p>${qs.map((q, i) => bqHTML(q, rid, d, mode, i)).join('') || '<p class="note">문제가 지워졌어요.</p>'}</div>`); }
+    out.push(`<div class="panel qset"><h2 style="margin-top:0">${d.set ? '선생님이 낸 빈칸 퀴즈' : '오늘의 빈칸 퀴즈'}</h2><p class="note" style="margin-top:0">${d.set ? `${setTitle(d)}에 나왔어요.` : '매일 아침 9시에 새 문제가 나와요.'}</p>${qs.map((q, i) => bqHTML(q, rid, d, mode, i)).join('') || '<p class="note">문제가 지워졌어요.</p>'}</div>`); }
   return out.join('');
 }
 const dailyLeft = rid => openSets(rid).reduce((n, d) => n + setLeft(rid, d), 0);
@@ -490,9 +530,9 @@ function quizTakeHTML(qz) {
   const left = (qz.qs || []).filter((_, i) => A[i] == null || A[i] === '').length;
   return `<div id="qtake"><button class="mini" data-act="qclose">← 돌아가기</button><h1 style="margin-top:16px">${esc(qz.title)}</h1><p class="lead">${md(qz.date)} · ${qz.qs.length}문제 · 다 풀고 맨 아래 [제출]을 눌러요.</p>` +
     qz.qs.map((q, i) => { const has = q.type === 'mc' && (q.opts || []).some(o => o);
-      return `<div class="qq"><h3>${i + 1}번</h3>${q.t ? `<p class="qt">${esc(q.t)}</p>` : ''}${q.type === 'mc'
+      return `<div class="qq split"><div><h3>${i + 1}번</h3>${q.t ? `<p class="qt">${esc(q.t)}</p>` : ''}</div><div>${q.type === 'mc'
         ? `<div class="choices">${[0, 1, 2, 3, 4].filter(k => !has || q.opts[k]).map(k => `<button type="button" class="${has ? 'full' : ''}" data-qa="${i}" data-v="${k + 1}" aria-pressed="${String(A[i]) === String(k + 1)}">${CIR[k]}${has ? ' ' + esc(q.opts[k]) : ''}</button>`).join('')}</div>`
-        : `<input data-qi="${i}" value="${esc(A[i] || '')}" placeholder="답을 적어요" autocomplete="off">`}</div>`; }).join('') +
+        : `<input data-qi="${i}" value="${esc(A[i] || '')}" placeholder="답을 적어요" autocomplete="off">`}</div></div>`; }).join('') +
     `<div class="row" style="margin-top:20px"><button class="pri" data-act="qsubmit" data-id="${esc(qz.id)}" style="flex:1">제출</button></div><p class="note" id="qleft">${left ? `아직 안 푼 문제 ${left}개` : '모두 풀었어요.'} 제출하면 고칠 수 없어요.</p></div>`;
 }
 function quizListHTML(rid, mode) {
