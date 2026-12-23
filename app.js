@@ -151,6 +151,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .pk button.has{border-color:var(--ok);color:var(--ok);font-weight:700}
 .pk button.has[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#10163d)}
 #pk1{flex:1 1 100%;display:grid;gap:8px}#pk1:empty{display:none}
+.pk1n{display:flex;align-items:center;gap:10px;color:var(--ink)}.pk1n input{width:6em}
 .pk button small{display:block;font-size:10px}
 @media(max-width:600px){.cd{min-height:84px;padding:4px 2px;font-size:12px}.cn{font-size:14px}.cs small{display:block;font-size:10px;line-height:1.1}}
 .bimg{display:block;max-width:100%;max-height:420px;border-radius:8px;border:1px solid var(--line);background:#fff;margin:8px 0}
@@ -787,7 +788,7 @@ function lkPick(rid, id, o = {}) {
   lkd.innerHTML = `<div class="lkh"><b>${room > 0 ? '수업 넣기' : '날짜 보기'}</b><button class="sp" data-lk="close">닫기</button></div>
   <div class="lkb pad"><p class="lkn">${esc(r.name)} <small>${md(p.start)} ~ ${md(p.end)} · ${p.n}회</small></p>
     ${room > 0 ? `<div class="lk2">${lkTime(o.s || all[all.length - 1]?.s || '16:00', D)}</div>` : ''}
-    ${Object.keys(have).length ? '<p class="note">초록색 수업을 누르면 그 수업을 1회차로 정할 수 있어요.</p>' : ''}
+    ${Object.keys(have).length ? '<p class="note">초록색 수업을 누르면 그 수업을 1회차로 정하고 총 회차 수를 적을 수 있어요.</p>' : ''}
     ${months.map(m => { const f = pd(m), n = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate();
       return `<div><b class="pkm">${f.getFullYear()}년 ${f.getMonth() + 1}월</b><div class="pk">${[...DOW].map(w => `<span>${w}</span>`).join('')}${'<i></i>'.repeat(f.getDay())}${Array.from({ length: n }, (_, i) => { const d = shift(m, i), h = have[d];
         return h ? `<button type="button" data-lk="p1" data-d="${d}" class="has" aria-pressed="false" aria-label="${md(d)} 수업${h[0].n ? ` ${h[0].n}회차` : ''}">${i + 1}<small>${h.map(l => l.n ? l.n + '회' : '수업').join(',')}</small></button>`
@@ -801,17 +802,19 @@ function lkPickCount() {
   $('#pkc').textContent = K.room <= 0 ? '정한 회차만큼 다 넣었어요. 수업을 바꾸거나 취소하려면 달력에서 그 수업을 누르세요.' : `${n}회 골랐어요 · ${left ? `${left}회 더 넣을 수 있어요` : '회차를 다 채웠어요'}`;
   lkd.querySelector('[data-lk=picksave]').hidden = K.room <= 0;
 }
-/* 고른 수업을 1회차로 */
+/* 고른 수업을 1회차로 정하고, 총 몇 회차인지 적기 */
 function lkOneAsk(d) {
-  const L = S.lk.have[d] || [], on = lkd.querySelector(`[data-lk=p1][data-d="${d}"]`), was = on?.getAttribute('aria-pressed') === 'true';
+  const K = S.lk, L = K.have[d] || [], on = lkd.querySelector(`[data-lk=p1][data-d="${d}"]`), was = on?.getAttribute('aria-pressed') === 'true', p = (S.roster.find(x => x.id === K.rid)?.per || []).find(x => x.id === K.id);
   lkd.querySelectorAll('[data-lk=p1]').forEach(b => b.setAttribute('aria-pressed', !was && b === on));
-  $('#pk1').innerHTML = was ? '' : L.map(l => l.n === 1 ? `<p class="note">${md(d)} ${esc(l.s)} 수업이 지금 1회차예요.</p>` : `<button class="pri" data-lk="oneset" data-d="${d}" data-s="${esc(l.s)}">${md(d)}${L.length > 1 ? ' ' + esc(l.s) : ''} 수업을 1회차로 정하기</button>`).join('');
+  $('#lkerr').textContent = '';
+  $('#pk1').innerHTML = was || !p ? '' : `<label class="pk1n">총 회차 수<input type="number" id="pk1n" min="1" max="100" inputmode="numeric" value="${+p.n}"></label>${L.map(l => l.n === 1 ? `<button class="pri" data-lk="oneset">${md(d)}${L.length > 1 ? ' ' + esc(l.s) : ''} 수업이 1회차예요 · 총 회차 저장</button>` : `<button class="pri" data-lk="oneset" data-d="${d}" data-s="${esc(l.s)}">${md(d)}${L.length > 1 ? ' ' + esc(l.s) : ''} 수업을 1회차로 정하기</button>`).join('')}`;
 }
 async function lkOneSet(btn, d, s) {
-  const K = S.lk, r = S.roster.find(x => x.id === K.rid); if (!r) return;
+  const K = S.lk, r = S.roster.find(x => x.id === K.rid), n = Math.floor(+$('#pk1n').value), err = $('#lkerr'); if (!r) return;
+  if (!(n >= 1 && n <= 100)) { err.textContent = '총 회차 수는 1~100 사이로 적어 주세요.'; return; }
   const keep = { sel: [...K.sel], ...($('#lkh') ? { s: `${$('#lkh').value}:${$('#lkm').value}`, dur: +$('#lkdur').value } : {}) };
-  if (!await save(() => updateDoc(doc(db, 'roster', r.id), { per: (r.per || []).map(p => p.id === K.id ? { ...p, one: { d, s } } : p) }), btn)) { $('#lkerr').textContent = '저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'; return; }
-  adminRefresh(); lkPick(K.rid, K.id, keep); $('#pk1').innerHTML = `<p class="note">${md(d)} 수업을 1회차로 정했어요.</p>`;
+  if (!await save(() => updateDoc(doc(db, 'roster', r.id), { per: (r.per || []).map(p => p.id === K.id ? { ...p, n, ...(d ? { one: { d, s } } : {}) } : p) }), btn)) { err.textContent = '저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'; return; }
+  adminRefresh(); lkPick(K.rid, K.id, keep); $('#pk1').innerHTML = `<p class="note">${d ? `${md(d)} 수업을 1회차로, ` : ''}총 ${n}회차로 정했어요.</p>`;
 }
 async function lkPickSave(btn) {
   const K = S.lk, r = S.roster.find(x => x.id === K.rid), err = $('#lkerr'), s = `${$('#lkh').value}:${$('#lkm').value}`, dur = +$('#lkdur').value || 60, e = addMin(s, dur), ds = [...K.sel].sort();
