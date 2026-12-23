@@ -236,7 +236,7 @@ const db = getFirestore(fb);
 
 /* ---------- 상태 ---------- */
 const S = { profile: null, view: null, tab: 'ov', prev: '', pick: 'student', day: today(), sel: new Set(), editing: null, replying: null, noteOpen: null,
-  hw: [], roster: [], people: {}, subs: [], pics: {}, ovEnd: today(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bimsg: '', bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', cm: today().slice(0, 7), ctime: false, lk: null, bdraft: { img: '', n: 1 }, bedit: null, bsel: new Set(), unsub: [] };
+  hw: [], roster: [], people: {}, subs: [], pics: {}, ovEnd: today(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bankAll: [], bimsg: '', bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', cm: today().slice(0, 7), ctime: false, lk: null, bdraft: { img: '', n: 1 }, bedit: null, bsel: new Set(), unsub: [] };
 const stopAll = () => { S.unsub.forEach(f => f()); S.unsub = []; };
 const rows = snap => snap.docs.map(d => ({ ...d.data(), id: d.id }));
 const byName = () => [...S.roster].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
@@ -351,6 +351,9 @@ function mergeCats(bank) {
   if (!Object.keys(o).length) o['기타'] = ['전범위'];
   return o;
 }
+/* 삭제한 교재 문제는 del 표시만 남겨요. 화면과 출제에서는 빠지고, importBank가 다시 넣지 않아요. */
+const isBook = id => /^[tuv]_/.test(id);
+function setBank(all) { S.bankAll = all; S.bank = all.filter(q => !q.del); CATS = mergeCats(S.bank); }
 const hasCat = k => Object.entries(CATS).some(([c, subs]) => subs.some(x => c + '/' + x === k)); // k: '대분류/소분류'
 const subOpts = c => (CATS[c] || []).map(x => `<option>${x}</option>`).join('');
 const filterOpts = () => `<option value="">전체</option>${Object.keys(CATS).map(c => `<optgroup label="${c}"><option value="${c}">${c} 전체</option>${CATS[c].map(x => `<option value="${c}/${x}">${x}</option>`).join('')}</optgroup>`).join('')}`;
@@ -985,7 +988,7 @@ function startAdmin() {
   listen(collection(db, 'people'), s => { S.people = {}; for (const p of rows(s)) S.people[p.id] = p; refresh(); });
   listen(collection(db, 'subs'), s => { S.subs = rows(s); refresh(); });
   let autoImp = false;
-  listen(collection(db, 'bank'), s => { S.bank = rows(s); CATS = mergeCats(S.bank); refresh(); if (!autoImp && !s.metadata?.fromCache) { autoImp = true; importBank(); } });
+  listen(collection(db, 'bank'), s => { setBank(rows(s)); refresh(); if (!autoImp && !s.metadata?.fromCache) { autoImp = true; importBank(); } });
   listen(collection(db, 'bankKeys'), s => { for (const k of rows(s)) S.bkeys[k.id] = k.ans; refresh(); });
   listen(collection(db, 'battempts'), s => { S.batt = rows(s); refresh(); });
   listen(query(collection(db, 'bdaily'), where('day', '>=', shift(today(), -14))), s => { S.bdaily = rows(s); refresh(); });
@@ -999,7 +1002,7 @@ function startMember(p) {
   });
   listen(query(collection(db, 'subs'), where('rid', '==', p.rid)), s => { S.subs = rows(s); refresh(); });
   S.ld = {}; S.bkeys = {};
-  listen(collection(db, 'bank'), s => { S.bank = rows(s); CATS = mergeCats(S.bank); S.ld.bank = true; refresh(); });
+  listen(collection(db, 'bank'), s => { setBank(rows(s)); S.ld.bank = true; refresh(); });
   listen(query(collection(db, 'battempts'), where('rid', '==', p.rid)), s => { S.batt = rows(s); S.ld.batt = true; refresh(); });
   listen(query(collection(db, 'bdaily'), where('rid', '==', p.rid)), s => { S.bdaily = rows(s); S.ld.bdaily = true; refresh(); });
 }
@@ -1032,20 +1035,20 @@ async function upPhotos(inp) {
 }
 /* 선생님이 로그인하면 bank-data.json대로 문제은행을 맞춰요. 진행 상황과 실패 안내는 문제은행 탭의 문제 목록 옆에 보여요.
    - resetBefore 이전에 만든 문제와, 파일에 없는 교재 문제(t_/u_/v_)는 지워요. 그 뒤에 선생님이 직접 만든 문제는 남겨요.
-   - 파일의 문제 중 아직 없는 것만 넣어요. 여러 번 실행해도 결과가 같아요. */
+   - 파일의 문제 중 아직 없는 것만 넣어요(선생님이 삭제한 문제는 다시 넣지 않아요). 여러 번 실행해도 결과가 같아요. */
 async function importBank() {
   const m = { set textContent(v) { S.bimsg = v; const el = $('#bimsg'); if (el) el.textContent = v; } };
   m.textContent = '문제 파일 읽는 중…';
   try {
     const res = await fetch('./bank-data.json?v=' + Date.now(), { cache: 'no-store' }); if (!res.ok) throw new Error('bank-data.json 파일을 찾을 수 없어요.');
     const data = await res.json(), qs = (data.questions || []).filter(q => q.id), keep = new Set(qs.map(q => q.id)), cut = +data.resetBefore || 0;
-    const gone = S.bank.filter(q => /^[tuv]_/.test(q.id) ? !keep.has(q.id) : cut > 0 && (q.at || 0) < cut).map(q => q.id);
+    const gone = S.bankAll.filter(q => isBook(q.id) ? !keep.has(q.id) : cut > 0 && (q.at || 0) < cut).map(q => q.id);
     for (let i = 0; i < gone.length; i += 150) {
       const b = writeBatch(db);
       for (const id of gone.slice(i, i + 150)) { b.delete(doc(db, 'bank', id)); b.delete(doc(db, 'bankKeys', id)); b.delete(doc(db, 'bankImg', id)); }
       await b.commit(); m.textContent = `예전 문제 ${Math.min(i + 150, gone.length)} / ${gone.length}개 지우는 중…`;
     }
-    const goneSet = new Set(gone), have = new Set(S.bank.map(q => q.id).filter(id => !goneSet.has(id)));
+    const goneSet = new Set(gone), have = new Set(S.bankAll.map(q => q.id).filter(id => !goneSet.has(id)));
     const todo = qs.filter(q => !have.has(q.id));
     let done = 0; const base = Date.now();
     for (let i = 0; i < todo.length; i += 200) {
@@ -1144,7 +1147,9 @@ document.addEventListener('click', async e => {
       if (await save(() => setDoc(doc(db, 'battempts', rid + '_' + id), { rid, qid: id, hist }), t)) { delete S.bkeys[id]; delete S.bans[id]; refresh(); } },
       left ? (tfOf(q) ? `안 고른 보기가 ${left}개 있어요. 그래도 제출하려면 한 번 더` : `빈칸 ${left}개가 비었어요. 그래도 제출하려면 한 번 더`) : '한 번 더 누르면 제출');
   }
-  else if (a === 'bdel') arm(t, () => save(async () => { const b = writeBatch(db); b.delete(doc(db, 'bank', id)); b.delete(doc(db, 'bankImg', id)); b.delete(doc(db, 'bankKeys', id)); await b.commit(); if (S.bedit === id && $('#bkf')) bankForm(null); }));
+  else if (a === 'bdel') arm(t, () => save(async () => { const b = writeBatch(db), q = S.bank.find(x => x.id === id);
+    if (isBook(id) && q) b.set(doc(db, 'bank', id), { cat: q.cat, sub: q.sub, text: '(삭제한 문제)', labels: q.labels || ['정답'], hasImg: false, at: q.at || Date.now(), del: true }); else b.delete(doc(db, 'bank', id));
+    b.delete(doc(db, 'bankImg', id)); b.delete(doc(db, 'bankKeys', id)); await b.commit(); if (S.bedit === id && $('#bkf')) bankForm(null); }));
   else if (a === 'wnadd') { S.wnAdd = !S.wnAdd; refresh(); $('#wxt')?.focus(); }
   else if (a === 'wnall') { S.wnAll = !S.wnAll; refresh(); }
   else if (a === 'wnedit') { S.wnEdit = id; refresh(); $('#wnv')?.focus(); }
