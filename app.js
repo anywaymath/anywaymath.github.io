@@ -391,7 +391,49 @@ const qday = () => ymd(new Date(Date.now() - 9 * 3600e3));
 const bkey = q => q.cat + '/' + q.sub;
 const attOf = (rid, qid) => S.batt.find(a => a.id === rid + '_' + qid);
 const norm = s => String(s ?? '').replace(/\s+/g, '').toLowerCase();
-const blankOk = (k, a) => String(k ?? '').split(',').some(x => norm(x) && norm(x) === norm(a));
+/* 숫자 계산식의 값: 3! · 3^5 · 3⁵ · 2×3 · 1/2 · 0.5 · 2√3 · 5C2 · 5P2 · 3H2 · 3Π5 등. 문자가 섞였거나 뜻이 애매하면 null(글자 그대로만 비교). */
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾', SUB = '₀₁₂₃₄₅₆₇₈₉';
+const fact = n => { if (!Number.isInteger(n) || n < 0 || n > 170) throw 0; let v = 1; for (let i = 2; i <= n; i++) v *= i; return v; };
+const perm = (n, r) => { if (![n, r].every(x => Number.isInteger(x) && x >= 0 && x <= 1000)) throw 0; let v = 1; for (let i = 0; i < r; i++) v *= n - i; return v; };
+const comb = (n, r) => Math.round(perm(n, r) / fact(r));
+function calc(src) {
+  const raw = String(src ?? '').replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).trim();
+  if (!raw || raw.length > 100 || /[\d.]\s+[\d.]/.test(raw)) return null; // '3 1/2'처럼 숫자를 띄어 쓴 답은 애매해요
+  const s = raw.replace(/\s+/g, '').replace(/[₀-₉]/g, c => SUB.indexOf(c)).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾]+/g, m => `^(${[...m].map(c => '0123456789+-()'[SUP.indexOf(c)]).join('')})`)
+    .replace(/([\d)!])[xX](?=[\d(])/g, '$1*').replace(/[×∙·⋅]/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/[cph]/g, c => c.toUpperCase());
+  let i = 0;
+  const eat = c => s[i] === c && ++i > 0;
+  const atom = () => {
+    if (eat('(')) { const v = sum(); if (!eat(')')) throw 0; return v; }
+    if (eat('√')) { const v = atom(); if (v < 0) throw 0; return Math.sqrt(v); }
+    if (eat('π')) return Math.PI;
+    const m = /^(\d+(\.\d+)?|\.\d+)/.exec(s.slice(i)); if (!m) throw 0;
+    i += m[0].length; return +m[0];
+  };
+  const post = () => { let v = atom();
+    if ('CPHΠ'.includes(s[i] || ' ')) { const op = s[i++], r = atom(); v = op === 'C' ? comb(v, r) : op === 'P' ? perm(v, r) : op === 'Π' ? v ** r : r === 0 ? 1 : comb(v + r - 1, r); }
+    while (eat('!')) v = fact(v);
+    return v; };
+  const sign = () => eat('-') ? -sign() : eat('+') ? sign() : pow();
+  const pow = () => { const v = post(); return eat('^') ? v ** sign() : v; };
+  const prod = () => { let v = sign(), div = false;
+    for (;;) {
+      if (eat('*')) v *= sign();
+      else if (s[i] === '/') { if (div) throw 0; div = true; i++; v /= sign(); } // '3/1/1'은 나눗셈이 아니라 묶음 표시
+      else if (/[(√π\d]/.test(s[i] || ' ')) { if (div) throw 0; v *= pow(); } // 2√3, 2(3). '1/2√3'은 애매해요
+      else return v;
+    } };
+  const sum = () => { let v = prod(); for (;;) { if (eat('+')) v += prod(); else if (eat('-')) v -= prod(); else return v; } };
+  try { const v = sum(); return i === s.length && Number.isFinite(v) ? v : null; } catch { return null; }
+}
+const sameVal = (a, b) => a === b || (!(Number.isSafeInteger(a) && Number.isSafeInteger(b)) && Math.abs(a - b) <= 1e-12 * Math.max(Math.abs(a), Math.abs(b)));
+/* 글자가 같거나 계산한 값이 같으면 정답. 쉼표로 적은 정답끼리 값이 서로 다르면(예: 3/1/1,311) 계산하지 않아요. */
+const blankOk = (k, a) => { const ks = String(k ?? '').split(',').filter(x => norm(x));
+  if (ks.some(x => norm(x) === norm(a))) return true;
+  const v = calc(a); if (v === null) return false;
+  if (ks.some(x => (x.match(/\//g) || []).length > 1)) return false;
+  const vs = ks.map(calc).filter(x => x !== null);
+  return vs.length > 0 && vs.every(x => sameVal(x, vs[0])) && sameVal(vs[0], v); };
 const bAllOk = (key, ans) => Array.isArray(key) && key.length > 0 && key.every((k, i) => blankOk(k, ans?.[i]));
 async function loadBKey(id) { if (S.bkeys[id] !== undefined) return; S.bkeys[id] = 'loading'; try { const x = await getDoc(doc(db, 'bankKeys', id)); S.bkeys[id] = x.exists() ? x.data().ans : 'none'; } catch { S.bkeys[id] = 'none'; } refresh(); }
 async function loadBImg(id) { if (S.bimg[id] !== undefined) return; S.bimg[id] = 'loading'; try { const x = await getDoc(doc(db, 'bankImg', id)); S.bimg[id] = x.exists() ? safeImg(x.data().data) || 'gone' : 'gone'; } catch { S.bimg[id] = 'gone'; } refresh(); }
