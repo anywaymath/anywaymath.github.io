@@ -62,12 +62,17 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ov td small{display:block;color:var(--mute);font-size:11px;line-height:1.35;white-space:normal;font-weight:400}
 .ov th{font-weight:500;color:var(--mute);text-align:center;padding:4px 2px;line-height:1.3}
 .ov th:first-child,.ov td:first-child{text-align:left;padding-right:4px;overflow-wrap:anywhere}
-.ov td{text-align:center;padding:0}
+.ov td{text-align:center;padding:0}.ov td+td{vertical-align:top}
 .ov .c{width:100%;min-height:40px;padding:0;border-radius:8px;font-size:12px;font-variant-numeric:tabular-nums;background:var(--card)}
 .c.full{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
 .c.part{background:var(--yel);border-color:var(--yel);color:#1b1c22}
 .c.miss{background:light-dark(#fde3e4,#4a1d22);border-color:var(--red);color:var(--red)}
 .c.none{color:var(--mute);border-style:dashed}
+.ov .c.q{min-height:28px;margin-top:3px;font-size:11px;font-weight:700;border-color:var(--blue);color:var(--blue)}
+.ov .c.q[aria-pressed=true]{background:var(--blue);color:light-dark(#fff,#10163d)}
+.ovq .qrow{display:flex;width:100%;gap:10px;align-items:center;text-align:left;margin-top:6px;padding:6px 12px;font-size:15px;line-height:1.4}
+.ovq .qrow span:nth-child(2){flex:1;overflow-wrap:anywhere}.ovq .qrow small{color:var(--mute);flex:none}
+.ovq .qq{margin-top:6px}
 .ovs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin-top:20px}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:4px;vertical-align:-1px}
@@ -239,7 +244,7 @@ const db = getFirestore(fb);
 
 /* ---------- 상태 ---------- */
 const S = { profile: null, view: null, tab: 'ov', prev: '', pick: 'student', day: today(), sel: new Set(), editing: null, replying: null, noteOpen: null,
-  hw: [], roster: [], people: {}, subs: [], pics: {}, ovEnd: today(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bankAll: [], bimsg: '', bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', cm: today().slice(0, 7), ctime: false, lk: null, bdraft: { img: '', n: 1 }, bedit: null, bsel: new Set(), unsub: [] };
+  hw: [], roster: [], people: {}, subs: [], pics: {}, ovEnd: today(), ovDay: today(), ovOpen: new Set(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bankAll: [], bimsg: '', bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', cm: today().slice(0, 7), ctime: false, lk: null, bdraft: { img: '', n: 1 }, bedit: null, bsel: new Set(), unsub: [] };
 const stopAll = () => { S.unsub.forEach(f => f()); S.unsub = []; };
 const rows = snap => snap.docs.map(d => ({ ...d.data(), id: d.id }));
 const byName = () => [...S.roster].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
@@ -458,10 +463,10 @@ function bqHTML(q, rid, d, mode, i) {
   const mc = mcOf(q), tf = tfOf(q);
   if (done && tf) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
     body = `${key ? `<p class="bres"><span class="${all ? 'mo' : 'mx'}">${all ? '○ 다 맞았어요!' : '× 틀린 보기가 있어요'}</span></p>` : ''}${tf.items.map((it, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
-      return `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><p class="tfr">내 답 <b>${esc(done.ans?.[j] || '(안 고름)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(String(key[j]).split(',')[0])}</b>`) : ''}</p></div>`; }).join('')}`; }
+      return `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><p class="tfr">${mode === 'admin' ? '학생 답' : '내 답'} <b>${esc(done.ans?.[j] || '(안 고름)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(String(key[j]).split(',')[0])}</b>`) : ''}</p></div>`; }).join('')}`; }
   else if (done) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
     body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? (mc ? '○ 맞았어요!' : '○ 다 맞았어요!') : (mc ? '× 틀렸어요' : '× 틀린 빈칸이 있어요')}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
-      return `${esc(l || `빈칸 ${j + 1}`)}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
+      return `${esc(mode === 'admin' && l === '정답' ? '학생 답' : l || `빈칸 ${j + 1}`)}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
   else if (mode === 'student' && tf) { const A = S.bans[q.id] || [];
     body = tf.items.map((it, j) => `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><div class="choices tf">${['참', '거짓'].map(v => `<button type="button" data-btf="${esc(q.id)}" data-bi="${j}" data-v="${v}" aria-pressed="${A[j] === v}">${v}</button>`).join('')}</div></div>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>전체 제출</button></div>`; }
   else if (mode === 'student' && mc) { const A = S.bans[q.id] || [];
@@ -469,7 +474,7 @@ function bqHTML(q, rid, d, mode, i) {
   else if (mode === 'student') { const A = S.bans[q.id] || [];
     body = labels.map((l, j) => `<label class="bl"><span>${esc(l || `빈칸 ${j + 1}`)}</span><input id="bq_${esc(q.id)}_${j}" data-bq="${esc(q.id)}" data-bi="${j}" value="${esc(A[j] || '')}" autocomplete="off" placeholder="답"></label>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>제출</button></div>`; }
   else body = '<p class="note">아직 안 풀었어요</p>';
-  const kid = mode !== 'view'; // 학생 화면(선생님 미리보기 포함). 학부모 화면은 'view'
+  const kid = mode === 'student' || mode === 'preview'; // 학생 화면(선생님 미리보기 포함). 학부모 화면은 'view', 선생님 현황은 'admin'
   const raw = tf && (done || mode === 'student') ? tf.stem : mc && !done && mode === 'student' ? mc.stem : bText(q), qtext = kid ? noTag(raw) : raw;
   return `<div class="qq ${tf ? '' : 'split'}"><div><h3>${i + 1}번${kid ? '' : ` <span class="src">${esc(q.cat)} · ${esc(q.sub)}</span>`}</h3>${bImgTag(q)}${qtext ? `<p class="qt">${esc(qtext)}</p>` : ''}</div><div>${body}</div></div>`;
 }
@@ -923,6 +928,20 @@ lkd.addEventListener('change', e => {
   if (e.target.id === 'lkd0' && e.target.value && !S.lk.ed && !$('#lkrep').checked) { S.lk.days = new Set([pd(e.target.value).getDay()]); lkd.querySelectorAll('.dtg').forEach(b => b.setAttribute('aria-pressed', S.lk.days.has(+b.dataset.n))); }
   lkPreview();
 });
+/* 그날 푼 퀴즈: 문제가 나온 날이 아니라 학생이 실제로 제출한 날(at) 기준. ok는 맞음 true / 틀림 false / 채점 불가(문제 삭제 등) null */
+function solvedOn(rid, day) {
+  const out = [];
+  for (const a of S.batt) if (a.rid === rid) for (const h of a.hist || []) { if (!h.at || ymd(new Date(h.at)) !== day) continue;
+    const q = S.bank.find(x => x.id === a.qid), key = q && bkeyOf(q.id); out.push({ k: [a.id, h.day, h.set || ''].join('|'), q, h, ok: key ? bAllOk(key, h.ans) : null }); }
+  return out.sort((a, b) => a.h.at - b.h.at);
+}
+function dayQuizHTML() {
+  const d = S.ovDay;
+  return `<h2 id="ovq">${md(d)}${d === today() ? ' · 오늘' : ''} 푼 퀴즈</h2><div class="dnav"><button data-ovd="${shift(d, -1)}" aria-label="퀴즈 이전 날">◀</button><b>${md(d)}</b><button data-ovd="${shift(d, 1)}" aria-label="퀴즈 다음 날"${d >= today() ? ' disabled' : ''}>▶</button>${d !== today() ? `<button data-ovd="${today()}">오늘로</button>` : ''}</div>
+  <ul class="adm ovq">${byName().map(r => { const L = solvedOn(r.id, d), ok = L.filter(x => x.ok).length, gone = L.filter(x => !x.q).length;
+    return `<li><div class="ah"><b>${esc(r.name)}</b><span class="meta" style="margin:0">${L.length ? `${L.length}문제 풀고 ${ok}문제 맞음${gone ? ` · 삭제된 문제 ${gone}개는 채점 못 함` : ''}` : '푼 퀴즈 없음'}</span></div>${L.map((x, i) => { const open = !!x.q && S.ovOpen.has(x.k);
+      return `<button class="qrow" data-ovo="${esc(x.k)}" aria-expanded="${open}"${x.q ? '' : ' disabled'}>${x.ok === null ? '<span>-</span>' : x.ok ? '<span class="mo" aria-label="맞음">○</span>' : '<span class="mx" aria-label="틀림">×</span>'}<span>${x.q ? `${i + 1}번 · ${esc(x.q.sub)}` : '삭제된 문제'}</span><small>${hmTxt(x.h.at)}${x.q ? (open ? ' ▲' : ' ▼') : ''}</small></button>${open ? bqHTML(x.q, r.id, { id: '', day: x.h.day, set: x.h.set }, 'admin', i) : ''}`; }).join('')}</li>`; }).join('')}</ul>`;
+}
 function overviewHTML() {
   if (!S.roster.length) return '<p class="empty">먼저 [학생·학부모] 탭에서 학생을 추가해 주세요.</p>';
   const days = Array.from({ length: 7 }, (_, i) => shift(S.ovEnd, i - 6)), td = today();
@@ -930,15 +949,16 @@ function overviewHTML() {
   const body = byName().map(r => {
     const done = doneOf(r.id), late = lateFor(r.id, done).length; let wn = 0, wk = 0;
     const t = hwFor(r.id, td); if (t.length) { gotT++; if (t.every(h => done[h.id])) doneT++; } if (late) lateN++;
-    const cells = days.map(d => { const its = hwFor(r.id, d), k = its.filter(h => done[h.id]).length; wn += its.length; wk += k;
+    const cells = days.map(d => { const its = hwFor(r.id, d), k = its.filter(h => done[h.id]).length, qz = solvedOn(r.id, d), qk = qz.filter(x => x.ok).length; wn += its.length; wk += k;
       const cls = !its.length ? 'none' : k === its.length ? 'full' : k ? 'part' : d < td ? 'miss' : '';
-      return `<td><button class="c ${cls}" data-ov="${d}" aria-label="${esc(r.name)} ${md(d)} ${its.length ? `${k}/${its.length}` : '숙제 없음'}">${its.length ? `${k}/${its.length}` : '-'}</button></td>`; }).join('');
+      return `<td><button class="c ${cls}" data-ov="${d}" aria-label="${esc(r.name)} ${md(d)} ${its.length ? `${k}/${its.length}` : '숙제 없음'}">${its.length ? `${k}/${its.length}` : '-'}</button>${qz.length ? `<button class="c q" data-ovd="${d}" data-go="1" aria-pressed="${d === S.ovDay}" aria-label="${esc(r.name)} ${md(d)} 퀴즈 ${qz.length}문제 중 ${qk}문제 맞음">${qk}/${qz.length}</button>` : ''}</td>`; }).join('');
     return `<tr><td><b>${esc(r.name)}</b><small>7일 ${wn ? Math.round(wk / wn * 100) + '%' : '-'}${late ? ` · <b class="lt">밀린 ${late}</b>` : ''}</small></td>${cells}</tr>`; }).join('');
   const pend = pendingNotes().length;
   return `<div class="ovs"><div class="stat"><b>${doneT}/${gotT}</b>오늘 숙제 다 한 학생</div><div class="stat ${lateN ? 'bad' : ''}"><b>${lateN}</b>밀린 숙제 있는 학생</div><div class="stat ${pend ? 'bad' : ''}"><b>${pend}</b>답글 기다리는 메모</div></div>
   <div class="dnav"><button data-ovw="-7" aria-label="이전 주">◀</button><b>${md(days[0])} ~ ${md(days[6])}</b><button data-ovw="7" aria-label="다음 주">▶</button>${S.ovEnd !== td ? '<button data-ovw="0">이번 주</button>' : ''}</div>
   <div class="scroll"><table class="ov"><tr><th>학생</th>${days.map(d => `<th>${pd(d).getMonth() + 1}/${pd(d).getDate()}<br>${'일월화수목금토'[pd(d).getDay()]}</th>`).join('')}</tr>${body}</table></div>
-  <div class="legend"><span><i style="background:var(--ok)"></i>다 함</span><span><i style="background:var(--yel)"></i>일부만</span><span><i style="background:var(--red)"></i>안 함</span><span>칸을 누르면 그날 숙제 화면으로 가요</span></div>`;
+  <div class="legend"><span><i style="background:var(--ok)"></i>다 함</span><span><i style="background:var(--yel)"></i>일부만</span><span><i style="background:var(--red)"></i>안 함</span><span>칸을 누르면 그날 숙제 화면으로 가요</span><span><i style="border:1px solid var(--blue)"></i>퀴즈 맞힌 수/푼 수 · 누르면 아래에 문제가 보여요</span></div>
+  ${dayQuizHTML()}`;
 }
 function adminRefresh() {
   for (const id of [...S.sel]) if (!S.roster.find(r => r.id === id)) S.sel.delete(id);
@@ -1133,6 +1153,8 @@ document.addEventListener('click', async e => {
   if (t.dataset.stab) { S.stab = t.dataset.stab; S.wnEdit = null; refresh(); return; }
   if (t.dataset.ov) { S.tab = 'hw'; S.day = t.dataset.ov; adminFrame(); adminRefresh(); window.scrollTo(0, 0); return; }
   if (t.dataset.ovw) { const n = +t.dataset.ovw; S.ovEnd = n === 0 ? today() : shift(S.ovEnd, n); adminRefresh(); return; }
+  if (t.dataset.ovd) { const go = t.dataset.go; S.ovDay = t.dataset.ovd; adminRefresh(); if (go) $('#ovq').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (t.dataset.ovo) { const k = t.dataset.ovo; S.ovOpen.has(k) ? S.ovOpen.delete(k) : S.ovOpen.add(k); adminRefresh(); return; }
   if (t.id === 'vclose') { closeViewer(); return; }
   if (t.id === 'vdel') {
     const pid = S.view2;
