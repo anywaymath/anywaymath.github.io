@@ -1217,7 +1217,7 @@ document.addEventListener('click', async e => {
   else if (a === 'copy') {
     const r = S.roster.find(x => x.id === id); if (!r) return;
     const url = location.href.split('#')[0].split('?')[0];
-    const txt = `[${NAME}] ${r.name} 참여 안내\n앱 주소: ${url}\n학생 코드: ${r.sc}\n학부모 코드: ${r.pc}\n(앱에서 학생/학부모를 고르고 코드를 넣으세요)`;
+    const txt = `[${NAME}] ${r.name} 학생 참여 안내\n앱 주소: ${url}\n학생 코드: ${r.sc}\n학부모 코드: ${r.pc}\n(앱에서 학생/학부모를 고르고 코드를 넣으세요)`;
     try { await navigator.clipboard.writeText(txt); t.textContent = '복사했어요'; } catch { t.textContent = '복사가 막혔어요'; }
     setTimeout(() => { if (t.isConnected) t.textContent = '안내문 복사'; }, 2500);
   }
