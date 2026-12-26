@@ -176,6 +176,21 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ld.ex summary::after{content:'보강';font-size:11px;color:var(--ok);border:1px solid var(--ok);border-radius:99px;padding:0 6px}
 .cyc{font-size:15px;color:var(--mute);margin:6px 0 0}
 .cyc b{color:var(--ink);font-size:18px}
+@media(max-width:600px){.stabs{gap:2px}.stabs button{padding:0 8px}.stabs .bd{margin-left:3px}}
+.mda{width:100%;padding:0;border:0;background:none;text-align:left;display:flex;gap:12px;align-items:center;color:var(--ink);text-decoration:none;min-height:44px}
+.mda>i{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-content:center;background:var(--blue);color:light-dark(#fff,#10163d);font-style:normal;font-size:15px}
+.mda>span{flex:1;overflow-wrap:anywhere}.mda b{font-size:17px}
+.mda small{display:block;font-size:13px;color:var(--mute)}
+.mda em{display:block;font-style:normal;font-size:14px;color:var(--mute);white-space:pre-wrap}
+#mdv{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--bg);color:var(--ink);overflow:hidden}
+#mdv[open]{display:flex;flex-direction:column}
+.mvh{background:var(--band);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px}
+.mvh b{flex:1;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.mvh button,.mvh a{background:none;border:0;color:#fff;font-size:14px;padding:0 8px;min-height:44px;display:inline-flex;align-items:center}
+.mvh .mvx{font-weight:700;font-size:16px}
+.mvb{flex:1;min-height:0;display:grid;place-items:center;padding-bottom:env(safe-area-inset-bottom)}
+.mvb iframe,.mvb video{width:100%;height:100%;border:0;display:block}
+.mvb.vid{background:#000}.mvb.vid iframe{height:auto;aspect-ratio:16/9;max-height:100%}
 /* ----- 문제 화면: 모바일(~599px) · 태블릿(600~1023px) · 데스크탑(1024px~) ----- */
 .qq,.wn{--qf:17px}
 .qq h3{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-size:18px;margin-bottom:8px}
@@ -358,7 +373,9 @@ function mergeCats(bank) {
 }
 /* 삭제한 교재 문제는 del 표시만 남겨요. 화면과 출제에서는 빠지고, importBank가 다시 넣지 않아요. */
 const isBook = id => /^[tuv]_/.test(id);
-function setBank(all) { S.bankAll = all; S.bank = all.filter(q => !q.del); CATS = mergeCats(S.bank); }
+/* 동영상 자료도 bank에 함께 담아요(학생이 이미 읽을 수 있는 곳이라 보안 규칙을 안 바꿔도 돼요).
+   media 표시로 구분하고, del 표시가 있어서 문제 목록과 출제에는 섞이지 않아요. */
+function setBank(all) { S.bankAll = all.filter(q => !q.media); S.media = all.filter(q => q.media).sort((a, b) => (b.at || 0) - (a.at || 0)); S.bank = S.bankAll.filter(q => !q.del); CATS = mergeCats(S.bank); }
 const hasCat = k => Object.entries(CATS).some(([c, subs]) => subs.some(x => c + '/' + x === k)); // k: '대분류/소분류'
 const subOpts = c => (CATS[c] || []).map(x => `<option>${x}</option>`).join('');
 const filterOpts = () => `<option value="">전체</option>${Object.keys(CATS).map(c => `<optgroup label="${c}"><option value="${c}">${c} 전체</option>${CATS[c].map(x => `<option value="${c}/${x}">${x}</option>`).join('')}</optgroup>`).join('')}`;
@@ -603,13 +620,60 @@ function wnTabHTML(rid, mode) {
   ${me && S.wnAdd ? `<div class="wn"><label>어떤 문제인가요?<input id="wxt" maxlength="120" placeholder="예: 교재 32쪽 5번"></label><label style="margin-top:8px">풀이 메모 (선택)<textarea id="wxm" rows="3" maxlength="800" placeholder="왜 틀렸는지, 바른 풀이"></textarea></label><div class="row" style="margin-top:8px"><button class="mini pri" data-act="wnxsave">추가</button></div><p class="note">추가한 뒤에 사진도 올릴 수 있어요.</p></div>` : ''}
   ${shown.length ? shown.map(card).join('') : `<p class="empty">${items.length ? '모두 이해했어요. 잘했어요!' : '아직 오답이 없어요.'}</p>`}`;
 }
+/* ---------- 동영상 자료 ---------- */
+S.media = []; S.medit = null;
+function mediaUrl(v) { v = String(v || '').trim(); if (!v) return ''; if (!/^[a-z][a-z\d+.-]*:/i.test(v)) v = 'https://' + v;
+  try { const u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : ''; } catch { return ''; } }
+function mediaSite(url) { const h = new URL(url).hostname.replace(/^(www|m)\./, '');
+  return /(^|\.)(youtube\.com|youtu\.be)$/.test(h) ? '유튜브' : /(^|\.)desmos\.com$/.test(h) ? '데스모스' : /(^|\.)geogebra\.org$/.test(h) ? '지오지브라' : h; }
+/* 앱 안에서 바로 보여 줄 수 있는 주소로 바꿔요. 못 바꾸는 사이트면 null이고, 그때는 새 창으로 열어요. */
+function mediaEmbed(url) {
+  const u = new URL(url), h = u.hostname.replace(/^(www|m)\./, ''), seg = u.pathname.split('/').filter(Boolean);
+  if (h === 'youtu.be' || h === 'youtube.com') {
+    const id = h === 'youtu.be' ? seg[0] : seg[0] === 'watch' ? u.searchParams.get('v') : ['shorts', 'embed', 'live'].includes(seg[0]) ? seg[1] : '';
+    if (!/^[\w-]{6,20}$/.test(id || '')) return null;
+    const t = String(u.searchParams.get('t') || u.searchParams.get('start') || '').match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/), at = t ? (+t[1] || 0) * 3600 + (+t[2] || 0) * 60 + (+t[3] || 0) : 0;
+    return { src: `https://www.youtube.com/embed/${id}?playsinline=1&rel=0${at ? `&start=${at}` : ''}`, vid: true };
+  }
+  if (h === 'desmos.com' && ['calculator', '3d', 'geometry'].includes(seg[0]) && seg[1]) {
+    const full = `https://www.desmos.com/${seg[0]}/${seg[1]}?lang=ko`;
+    return seg[0] === 'calculator' ? { src: `https://www.desmos.com/calculator/${seg[1]}?embed&lang=ko`, full } : { src: full };
+  }
+  if (h === 'geogebra.org' && ['m', 'material'].includes(seg[0])) { const id = seg[0] === 'm' ? seg[1] : seg[seg.length - 1]; return /^\w+$/.test(id || '') ? { src: `https://www.geogebra.org/material/iframe/id/${id}` } : null; }
+  if (h === 'drive.google.com' && seg[0] === 'file' && seg[1] === 'd' && seg[2]) return { src: `https://drive.google.com/file/d/${seg[2]}/preview` };
+  if (u.protocol === 'https:' && /\.(mp4|webm|mov)$/i.test(u.pathname)) return { src: url, file: true, vid: true };
+  return null;
+}
+function mediaCard(m, btns = '') { const url = mediaUrl(m.url); if (!url && !btns) return '';
+  const inApp = url && mediaEmbed(url), body = `<i aria-hidden="true">▶</i><span><b>${esc(m.text)}</b><small>${url ? esc(mediaSite(url)) + (inApp ? '' : ' · 새 창에서 열려요') : '링크를 다시 넣어 주세요'}</small>${m.note ? `<em>${esc(m.note)}</em>` : ''}</span>`;
+  return `<li>${inApp ? `<button type="button" class="mda" data-mv="${esc(m.id)}">${body}</button>` : `<a class="mda"${url ? ` href="${esc(url)}" target="_blank" rel="noopener noreferrer"` : ''}>${body}</a>`}${btns}</li>`; }
+/* 보는 창은 #app 밖에 둬서, 뒤에서 화면이 새로 그려져도 영상이 처음으로 돌아가지 않아요. */
+function closeMedia() { $('#mdv')?.remove(); }
+function openMedia(id) {
+  const m = S.media.find(x => x.id === id), url = m && mediaUrl(m.url), e = url && mediaEmbed(url); if (!e) return; closeMedia();
+  const d = document.createElement('dialog'); d.id = 'mdv'; d.setAttribute('aria-label', m.text);
+  d.innerHTML = `<div class="mvh"><b>${esc(m.text)}</b>${e.full ? '<button type="button" data-mvfull aria-pressed="false">수식 보기</button>' : ''}<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">새 창</a><button type="button" class="mvx" data-mvx>닫기</button></div>
+  <div class="mvb${e.vid ? ' vid' : ''}">${e.file ? `<video src="${esc(e.src)}" controls playsinline></video>` : `<iframe src="${esc(e.src)}" title="${esc(m.text)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div>`;
+  d.addEventListener('close', () => d.remove());
+  const f = d.querySelector('[data-mvfull]');
+  if (f) f.onclick = () => { const on = f.getAttribute('aria-pressed') !== 'true'; f.setAttribute('aria-pressed', on); f.textContent = on ? '그래프만 보기' : '수식 보기'; d.querySelector('iframe').src = on ? e.full : e.src; };
+  document.body.append(d); d.showModal();
+}
+function mediaTabHTML() { return S.media.length ? `<ul class="adm" style="margin-top:16px">${S.media.map(m => mediaCard(m)).join('')}</ul>` : '<p class="empty">아직 올라온 자료가 없어요.</p>'; }
+function mediaForm(m) {
+  S.medit = m ? m.id : null; $('#mdt').value = m?.text || ''; $('#mdu').value = m?.url || ''; $('#mdn').value = m?.note || '';
+  $('#mdh').textContent = m ? '자료 수정' : '동영상 자료 넣기'; $('#mds').textContent = m ? '수정 저장' : '자료 넣기'; $('#mdc').hidden = !m; $('#mdmsg').textContent = '';
+}
+function mediaRefresh() {
+  $('#mdlist').innerHTML = S.media.length ? S.media.map(m => mediaCard(m, `<div class="row" style="margin-top:8px"><button class="mini" data-act="mdedit" data-id="${esc(m.id)}">${S.medit === m.id ? '수정 중' : '수정'}</button><button class="mini danger" data-act="mddel" data-id="${esc(m.id)}">삭제</button></div>`)).join('') : '<p class="empty">아직 넣은 자료가 없어요. 위에서 첫 자료를 넣어 보세요.</p>';
+}
 function studentHTML(rid, mode) {
   const r = S.roster.find(x => x.id === rid), done = doneOf(rid);
   const hwLeft = hwFor(rid, today()).filter(h => !done[h.id]).length + lateFor(rid, done).length;
   const qLeft = dailyLeft(rid), wLeft = wnCount(rid);
   const todayCl = r && lessonsOn(r, today()).some(l => !isPast({ d: today(), ...l })) ? '오늘' : 0;
-  const tabs = [['hw', '숙제', hwLeft], ['qz', '퀴즈', qLeft], ['wn', '오답노트', wLeft], ['cl', '수업', todayCl]];
-  const body = S.stab === 'qz' ? quizTabHTML(rid, mode) : S.stab === 'wn' ? wnTabHTML(rid, mode) : S.stab === 'cl' ? classTabHTML(rid, mode) : mode === 'view' ? parentHwHTML(rid) : hwTabHTML(rid, mode);
+  const tabs = [['hw', '숙제', hwLeft], ['qz', '퀴즈', qLeft], ['wn', '오답노트', wLeft], ['cl', '수업', todayCl], ['md', '동영상', 0]];
+  const body = S.stab === 'qz' ? quizTabHTML(rid, mode) : S.stab === 'wn' ? wnTabHTML(rid, mode) : S.stab === 'cl' ? classTabHTML(rid, mode) : S.stab === 'md' ? mediaTabHTML() : mode === 'view' ? parentHwHTML(rid) : hwTabHTML(rid, mode);
   return `<nav class="tabs stabs" role="tablist">${tabs.map(([k, t, n]) => `<button role="tab" data-stab="${k}" aria-selected="${S.stab === k}">${t}${n ? `<span class="bd">${n}</span>` : ''}</button>`).join('')}</nav>` + body;
 }
 const parentHTML = rid => studentHTML(rid, 'view');
@@ -642,7 +706,7 @@ const AUTH_ERR = { 'auth/invalid-credential': '이메일이나 비밀번호가 �
 /* ---------- 관리자 ---------- */
 const chipsHTML = (set, attr) => S.roster.length ? `<button type="button" ${attr}="all" aria-pressed="${S.roster.length > 0 && set.size === S.roster.length}">전체</button>` + byName().map(r => `<button type="button" ${attr}="${esc(r.id)}" aria-pressed="${set.has(r.id)}">${esc(r.name)}</button>`).join('') : '<span class="note">먼저 [학생·학부모] 탭에서 학생을 추가해 주세요.</span>';
 function adminFrame() {
-  app.innerHTML = `<nav class="tabs" role="tablist">${[['ov', '현황'], ['hw', '숙제 관리'], ['bk', '문제은행'], ['cl', '수업'], ['st', '학생·학부모'], ['pv', '미리보기']].map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join('')}</nav><div id="tb"></div>`;
+  app.innerHTML = `<nav class="tabs" role="tablist">${[['ov', '현황'], ['hw', '숙제 관리'], ['bk', '문제은행'], ['md', '동영상 자료'], ['cl', '수업'], ['st', '학생·학부모'], ['pv', '미리보기']].map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join('')}</nav><div id="tb"></div>`;
   const tb = $('#tb');
   if (S.tab === 'ov') {
     tb.innerHTML = `<div id="ovbody"></div>`;
@@ -672,6 +736,14 @@ function adminFrame() {
     <label>숙제 내용 · 한 줄에 하나씩<textarea id="fx" required rows="3" placeholder="익힘책 24~25쪽&#10;연산 문제지 2장"></textarea></label>
     <div class="row"><button class="pri" type="submit">숙제 내기</button><span class="note" id="fmsg" role="status"></span></div></form>
     <div id="dnav"></div><ul class="adm" id="daybody"></ul>`;
+  } else if (S.tab === 'md') {
+    S.medit = null;
+    tb.innerHTML = `<form class="panel" id="mdf"><h2 style="margin-top:0" id="mdh">동영상 자료 넣기</h2><p class="note" style="margin-top:0">유튜브 영상, 데스모스 그래프처럼 링크가 있는 자료를 넣으면 모든 학생과 학부모의 [동영상] 탭에서 바로 볼 수 있어요.</p>
+    <label>제목<input id="mdt" required maxlength="80" placeholder="예: 이차함수 그래프 움직여 보기"></label>
+    <label style="margin-top:12px">링크<input id="mdu" required maxlength="1000" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://www.desmos.com/calculator/…"></label>
+    <label style="margin-top:12px">설명 (선택)<textarea id="mdn" rows="2" maxlength="300" placeholder="예: a 값을 움직이면서 그래프가 어떻게 바뀌는지 보세요"></textarea></label>
+    <div class="row"><button class="pri" type="submit" id="mds">자료 넣기</button><button type="button" id="mdc" data-act="mdcancel" hidden>수정 취소</button><span class="note" id="mdmsg" role="status"></span></div></form>
+    <h2>자료 목록</h2><ul class="adm" id="mdlist"></ul>`;
   } else if (S.tab === 'st') {
     tb.innerHTML = `<form class="panel" id="stf"><h2 style="margin-top:0">학생 추가</h2><div class="row" style="margin-top:0"><input id="sn" required maxlength="20" placeholder="학생 이름" style="flex:1 1 200px"><button class="pri" type="submit">추가</button></div>
     <p class="note">학생마다 학생 코드와 학부모 코드가 만들어져요. 앱 주소와 함께 코드를 보내 주세요.</p></form>
@@ -987,6 +1059,7 @@ function adminRefresh() {
   if (S.tab === 'ov') { $('#ovbody').innerHTML = overviewHTML(); return; }
   if (S.tab === 'cl') { $('#clbody').innerHTML = classHTML(); if (S.lk?.v === 'day') lkDay(S.lk.d); return; }
   if (S.tab === 'bk') { bankRefresh(); return; }
+  if (S.tab === 'md') { mediaRefresh(); return; }
   if (S.tab === 'hw') {
     const pend = pendingNotes().sort((a, b) => (b.n.at || 0) - (a.n.at || 0));
     $('#inbox').innerHTML = pend.length ? `<div class="inbox"><h3>답글을 기다리는 학생 메모 ${pend.length}개</h3><ul style="list-style:none;margin:0;padding:0">${pend.slice(0, 20).map(p => `<li><span><b>${esc(p.r.name)}</b> · ${md(p.h.date)} ${esc(p.h.title)}<br>${esc(p.n.text.slice(0, 80))}${p.n.text.length > 80 ? '…' : ''}</span><button class="mini" data-goto="${esc(p.h.date)}" data-rid="${esc(p.h.id)}">보기</button></li>`).join('')}</ul></div>` : '';
@@ -1028,7 +1101,7 @@ function adminRefresh() {
 
 /* ---------- 화면 전환 ---------- */
 function setView(v) {
-  S.view = v;
+  S.view = v; closeMedia();
   $('#role').hidden = !['admin', 'student', 'parent'].includes(v);
   $('#role').textContent = { admin: '선생님', student: '학생', parent: '학부모' }[v] || '';
   $('#logout').hidden = !auth.currentUser || v === 'landing';
@@ -1172,6 +1245,8 @@ document.addEventListener('click', async e => {
     }, t), '한 번 더 누르면 복사');
     return;
   }
+  if (t.dataset.mv) { openMedia(t.dataset.mv); return; }
+  if (t.dataset.mvx !== undefined) { closeMedia(); return; }
   if (t.dataset.stab) { S.stab = t.dataset.stab; S.wnEdit = null; refresh(); return; }
   if (t.dataset.ov) { S.tab = 'hw'; S.day = t.dataset.ov; adminFrame(); adminRefresh(); window.scrollTo(0, 0); return; }
   if (t.dataset.ovw) { const n = +t.dataset.ovw; S.ovEnd = n === 0 ? today() : shift(S.ovEnd, n); adminRefresh(); return; }
@@ -1216,6 +1291,9 @@ document.addEventListener('click', async e => {
   else if (a === 'bdel') arm(t, () => save(async () => { const b = writeBatch(db), q = S.bank.find(x => x.id === id);
     if (isBook(id) && q) b.set(doc(db, 'bank', id), { cat: q.cat, sub: q.sub, text: '(삭제한 문제)', labels: q.labels || ['정답'], hasImg: false, at: q.at || Date.now(), del: true }); else b.delete(doc(db, 'bank', id));
     b.delete(doc(db, 'bankImg', id)); b.delete(doc(db, 'bankKeys', id)); await b.commit(); if (S.bedit === id && $('#bkf')) bankForm(null); }));
+  else if (a === 'mdedit') { const m = S.media.find(x => x.id === id); if (!m) return; mediaForm(m); mediaRefresh(); $('#mdf').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  else if (a === 'mdcancel') { mediaForm(null); mediaRefresh(); }
+  else if (a === 'mddel') arm(t, () => save(async () => { await deleteDoc(doc(db, 'bank', id)); if (S.medit === id && $('#mdf')) mediaForm(null); }));
   else if (a === 'wnadd') { S.wnAdd = !S.wnAdd; refresh(); $('#wxt')?.focus(); }
   else if (a === 'wnall') { S.wnAll = !S.wnAll; refresh(); }
   else if (a === 'wnedit') { S.wnEdit = id; refresh(); $('#wnv')?.focus(); }
@@ -1320,6 +1398,13 @@ document.addEventListener('submit', async e => {
     else if (old?.hasImg && !keep) b.delete(doc(db, 'bankImg', id));
     if (old) { if (await save(() => b.commit(), btn)) { if (img) S.bimg[id] = img; else if (!keep) delete S.bimg[id]; bankForm(null); bankRefresh(); $('#bmsg').textContent = `${cat} · ${sub} 문제를 고쳤어요.`; } return; }
     if (await save(() => b.commit(), btn)) { if (img) S.bimg[id] = img; S.bdraft.img = ''; $('#bprev').innerHTML = ''; $('#bimgin').value = ''; $('#btext').value = ''; renderBlanks([{ l: '', a: '' }]); fm.textContent = `${cat} · ${sub} 문제를 저장했어요.`; }
+  } else if (f.id === 'mdf') {
+    const fm = $('#mdmsg'), text = $('#mdt').value.trim(), url = mediaUrl($('#mdu').value), note = $('#mdn').value.trim(), old = S.medit ? S.media.find(x => x.id === S.medit) : null;
+    if (S.medit && !old) { mediaForm(null); mediaRefresh(); $('#mdmsg').textContent = '이 자료는 이미 삭제됐어요.'; return; }
+    if (!text) { fm.textContent = '제목을 적어 주세요.'; return; }
+    if (!url) { fm.textContent = '링크 주소를 확인해 주세요. https:// 로 시작하는 주소를 그대로 붙여 넣으면 돼요.'; return; }
+    const d = { cat: '동영상 자료', sub: '자료', text, labels: ['정답'], hasImg: false, at: old?.at || Date.now(), del: true, media: true, url, note };
+    if (await save(() => setDoc(doc(db, 'bank', old ? old.id : uid('m')), d), btn) && $('#mdf')) { mediaForm(null); mediaRefresh(); $('#mdmsg').textContent = old ? '자료를 고쳤어요.' : '자료를 넣었어요.'; }
   } else if (f.id === 'stf') {
     const name = $('#sn').value.trim(); if (!name) return;
     const used = new Set(S.roster.flatMap(r => [r.sc, r.pc])); let sc, pc;
