@@ -68,7 +68,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .c.part{background:var(--yel);border-color:var(--yel);color:#1b1c22}
 .c.miss{background:light-dark(#fde3e4,#4a1d22);border-color:var(--red);color:var(--red)}
 .c.none{color:var(--mute);border-style:dashed}
-.qn{display:block;margin-top:3px;padding:2px 0;border:1px solid var(--blue);border-radius:8px;color:var(--blue);font-size:12px;font-weight:700;line-height:1.5;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+.qn{display:block;width:100%;min-height:30px;margin-top:3px;padding:2px 0;background:var(--card);border:1px solid var(--blue);border-radius:8px;color:var(--blue);font-size:12px;font-weight:700;line-height:1.5;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
 .ovk{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-bottom:8px}
 .ovk i{font-style:normal;font-size:12px;font-weight:700;border:1px solid var(--mute);border-radius:6px;padding:1px 6px;margin-right:6px}
 .ovk .k2 i{border-color:var(--blue);color:var(--blue)}
@@ -260,7 +260,7 @@ const db = getFirestore(fb);
 
 /* ---------- 상태 ---------- */
 const S = { profile: null, view: null, tab: 'ov', prev: '', pick: 'student', day: today(), sel: new Set(), editing: null, replying: null, noteOpen: null,
-  hw: [], roster: [], people: {}, subs: [], pics: {}, ovEnd: today(), view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bankAll: [], bimsg: '', bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', cm: today().slice(0, 7), ctime: false, lk: null, bdraft: { img: '', n: 1 }, bedit: null, bsel: new Set(), unsub: [] };
+  hw: [], roster: [], people: {}, subs: [], pics: {}, ovEnd: today(), ovq: null, ovY: 0, view2: null, stab: 'hw', wnAll: false, wnAdd: false, wnEdit: null, bank: [], bankAll: [], bimsg: '', bimg: {}, bkeys: {}, batt: [], bdaily: [], bans: {}, ld: {}, bkf: '', cm: today().slice(0, 7), ctime: false, lk: null, bdraft: { img: '', n: 1 }, bedit: null, bsel: new Set(), unsub: [] };
 const stopAll = () => { S.unsub.forEach(f => f()); S.unsub = []; };
 const rows = snap => snap.docs.map(d => ({ ...d.data(), id: d.id }));
 const byName = () => [...S.roster].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
@@ -410,6 +410,8 @@ const bText = q => tfOf(q) ? String(q.text).replace(/\n(?=\s*[ㄱ-ㅎ]\.)/g, '\n
 /* 학생에게는 문제 앞의 [개념 빈칸]·[참·거짓] 머리표를 빼고 보여 줘요(문제은행 원본은 그대로). */
 const noTag = t => String(t ?? '').replace(/^\s*\[(?:개념\s*빈칸|참·거짓)\]\s*/, '');
 const bShow = (q, v) => { const mc = mcOf(q), o = mc && mc.opts.find(x => x.c === String(v ?? '').trim()); return o ? `${o.c} ${o.t}` : String(v ?? ''); };
+/* 채점한 뒤 답 앞에 붙는 빈칸 이름. 이름이 '정답'이면 학생이 쓴 답이 정답처럼 보여서 빼요. */
+const ansLabel = (l, j) => { const t = String(l || '').trim(); return t === '정답' ? '' : t || `빈칸 ${j + 1}`; };
 const qday = () => ymd(new Date(Date.now() - 9 * 3600e3));
 const bkey = q => q.cat + '/' + q.sub;
 const attOf = (rid, qid) => S.batt.find(a => a.id === rid + '_' + qid);
@@ -526,7 +528,7 @@ function bqHTML(q, rid, d, mode, i) {
       return `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><p class="tfr">내 답 <b>${esc(done.ans?.[j] || '(안 고름)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(String(key[j]).split(',')[0])}</b>`) : ''}</p></div>`; }).join('')}`; }
   else if (done) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
     body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? (mc ? '○ 맞았어요!' : '○ 다 맞았어요!') : (mc ? '× 틀렸어요' : '× 틀린 빈칸이 있어요')}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
-      return `${esc(l || `빈칸 ${j + 1}`)}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
+      return `${esc(ansLabel(l, j) || '내 답')}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
   else if (mode === 'student' && tf) { const A = S.bans[q.id] || [];
     body = tf.items.map((it, j) => `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><div class="choices tf">${['참', '거짓'].map(v => `<button type="button" data-btf="${esc(q.id)}" data-bi="${j}" data-v="${v}" aria-pressed="${A[j] === v}">${v}</button>`).join('')}</div></div>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>전체 제출</button></div>`; }
   else if (mode === 'student' && mc) { const A = S.bans[q.id] || [];
@@ -614,7 +616,7 @@ function wnTabHTML(rid, mode) {
   const left = items.filter(i => !i.ok).length, shown = S.wnAll ? items : items.filter(i => !i.ok);
   const card = it => { const editing = me && S.wnEdit === it.key, pics = it.t === 'x' ? ph['w_' + it.x.id] || [] : [];
     const head = it.t === 'b'
-      ? `<span class="src">빈칸 퀴즈 · ${mode === 'view' ? `${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ` : ''}${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(mode === 'view' ? bText(it.w.q) : noTag(bText(it.w.q)))}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)}: 내 답 <b>${esc(it.w.last.ans?.[j] ? bShow(it.w.q, it.w.last.ans[j]) : '(안 씀)')}</b> · 정답 <b>${esc(bShow(it.w.q, String(it.w.key[j]).split(',')[0]))}</b>`).join('<br>')}</p>`
+      ? `<span class="src">빈칸 퀴즈 · ${mode === 'view' ? `${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ` : ''}${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(mode === 'view' ? bText(it.w.q) : noTag(bText(it.w.q)))}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${ansLabel(l, j) ? `${esc(ansLabel(l, j))}: ` : ''}내 답 <b>${esc(it.w.last.ans?.[j] ? bShow(it.w.q, it.w.last.ans[j]) : '(안 씀)')}</b> · 정답 <b>${esc(bShow(it.w.q, String(it.w.key[j]).split(',')[0]))}</b>`).join('<br>')}</p>`
       : `<span class="src">직접 추가 · ${clock(it.x.at)}</span><p class="qt"><b>${esc(it.x.title)}</b></p>${thumbs(pics, me)}`;
     const memo = editing
       ? `<textarea id="wnv" rows="3" maxlength="800" placeholder="왜 틀렸는지, 바른 풀이를 적어 봐요">${esc(it.memo)}</textarea><div class="row" style="margin-top:6px"><button class="mini pri" data-act="wnsave" data-id="${esc(it.key)}">저장</button><button class="mini" data-act="wncancel">취소</button></div>`
@@ -1043,12 +1045,18 @@ lkd.addEventListener('change', e => {
   if (e.target.id === 'lkd0' && e.target.value && !S.lk.ed && !$('#lkrep').checked) { S.lk.days = new Set([pd(e.target.value).getDay()]); lkd.querySelectorAll('.dtg').forEach(b => b.setAttribute('aria-pressed', S.lk.days.has(+b.dataset.n))); }
   lkPreview();
 });
-/* 그날 푼 퀴즈 수(n)와 맞은 수(ok). 문제가 나온 날이 아니라 학생이 제출한 날(at) 기준이고, 채점할 수 없는 삭제된 문제는 세지 않아요. */
-function quizCount(rid, day) {
-  let n = 0, ok = 0;
-  for (const a of S.batt) { const key = a.rid === rid && S.bank.some(q => q.id === a.qid) && bkeyOf(a.qid); if (!key) continue;
-    for (const h of a.hist || []) if (h.at && ymd(new Date(h.at)) === day) { n++; if (bAllOk(key, h.ans)) ok++; } }
-  return { n, ok };
+/* 그날 푼 퀴즈. 문제가 나온 날이 아니라 학생이 제출한 날(at) 기준이고, 채점할 수 없는 삭제된 문제는 세지 않아요. */
+function solvedOn(rid, day) {
+  const out = [];
+  for (const a of S.batt) { const q = a.rid === rid && S.bank.find(x => x.id === a.qid), key = q && bkeyOf(q.id); if (!key) continue;
+    for (const h of a.hist || []) if (h.at && ymd(new Date(h.at)) === day) out.push({ q, h, ok: bAllOk(key, h.ans) }); }
+  return out.sort((x, y) => x.h.at - y.h.at);
+}
+/* 현황에서 퀴즈 칸을 누르면 학생이 제출한 뒤 보는 화면 그대로 보여 줘요(보기만 하고 고칠 수 없어요). */
+function solvedHTML({ rid, day }) {
+  const r = S.roster.find(x => x.id === rid), L = solvedOn(rid, day);
+  return `<div class="row"><button data-ovq="">← 현황으로</button></div><h2 id="ovqh" tabindex="-1" style="margin-top:16px">${esc(r?.name || '학생')} · ${md(day)} 푼 퀴즈 ${L.filter(x => x.ok).length}/${L.length}</h2><p class="note" style="margin-top:0">학생에게 보이는 화면이에요. 여기서는 보기만 할 수 있어요.</p>
+  <div class="panel qset">${L.map((x, i) => bqHTML(x.q, rid, { id: '', day: x.h.day, set: x.h.set }, 'preview', i)).join('') || '<p class="note">이 날 푼 퀴즈가 없어요.</p>'}</div>`;
 }
 function overviewHTML() {
   if (!S.roster.length) return '<p class="empty">먼저 [학생·학부모] 탭에서 학생을 추가해 주세요.</p>';
@@ -1057,20 +1065,20 @@ function overviewHTML() {
   const body = byName().map(r => {
     const done = doneOf(r.id), late = lateFor(r.id, done).length; let wn = 0, wk = 0;
     const t = hwFor(r.id, td); if (t.length) { gotT++; if (t.every(h => done[h.id])) doneT++; } if (late) lateN++;
-    const cells = days.map(d => { const its = hwFor(r.id, d), k = its.filter(h => done[h.id]).length, qz = quizCount(r.id, d); wn += its.length; wk += k;
+    const cells = days.map(d => { const its = hwFor(r.id, d), k = its.filter(h => done[h.id]).length, qz = solvedOn(r.id, d), qk = qz.filter(x => x.ok).length; wn += its.length; wk += k;
       const cls = !its.length ? 'none' : k === its.length ? 'full' : k ? 'part' : d < td ? 'miss' : '';
-      return `<td><button class="c ${cls}" data-ov="${d}" aria-label="${esc(r.name)} ${md(d)} ${its.length ? `${k}/${its.length}` : '숙제 없음'}">${its.length ? `${k}/${its.length}` : '-'}</button>${qz.n ? `<span class="qn" title="퀴즈 ${qz.n}문제 풀고 ${qz.ok}문제 맞음">${qz.ok}/${qz.n}</span>` : ''}</td>`; }).join('');
+      return `<td><button class="c ${cls}" data-ov="${d}" aria-label="${esc(r.name)} ${md(d)} ${its.length ? `${k}/${its.length}` : '숙제 없음'}">${its.length ? `${k}/${its.length}` : '-'}</button>${qz.length ? `<button class="qn" data-ovq="${esc(r.id)}" data-d="${d}" aria-label="${esc(r.name)} ${md(d)} 퀴즈 ${qz.length}문제 풀고 ${qk}문제 맞음, 푼 화면 보기">${qk}/${qz.length}</button>` : ''}</td>`; }).join('');
     return `<tr><td><b>${esc(r.name)}</b><small>7일 ${wn ? Math.round(wk / wn * 100) + '%' : '-'}${late ? ` · <b class="lt">밀린 ${late}</b>` : ''}</small></td>${cells}</tr>`; }).join('');
   const pend = pendingNotes().length;
   return `<div class="ovs"><div class="stat"><b>${doneT}/${gotT}</b>오늘 숙제 다 한 학생</div><div class="stat ${lateN ? 'bad' : ''}"><b>${lateN}</b>밀린 숙제 있는 학생</div>${pend ? `<button class="stat bad" data-pend="1"><b>${pend}</b>답글 기다리는 메모 ›</button>` : '<div class="stat"><b>0</b>답글 기다리는 메모</div>'}</div>
   <div class="dnav"><button data-ovw="-7" aria-label="이전 주">◀</button><b>${md(days[0])} ~ ${md(days[6])}</b><button data-ovw="7" aria-label="다음 주">▶</button>${S.ovEnd !== td ? '<button data-ovw="0">이번 주</button>' : ''}</div>
   <div class="ovk"><span><i>위 칸</i>숙제 (한 수/낸 수)</span><span class="k2"><i>아래 칸</i>퀴즈 (맞은 수/푼 수)</span></div>
   <div class="scroll"><table class="ov"><tr><th>학생</th>${days.map(d => `<th>${pd(d).getMonth() + 1}/${pd(d).getDate()}<br>${'일월화수목금토'[pd(d).getDay()]}</th>`).join('')}</tr>${body}</table></div>
-  <div class="legend"><span><i style="background:var(--ok)"></i>다 함</span><span><i style="background:var(--yel)"></i>일부만</span><span><i style="background:var(--red)"></i>안 함</span><span>숙제 칸을 누르면 그날 숙제 화면으로 가요</span></div>`;
+  <div class="legend"><span><i style="background:var(--ok)"></i>다 함</span><span><i style="background:var(--yel)"></i>일부만</span><span><i style="background:var(--red)"></i>안 함</span><span>숙제 칸을 누르면 그날 숙제 화면으로, 퀴즈 칸을 누르면 학생이 푼 퀴즈 화면으로 가요</span></div>`;
 }
 function adminRefresh() {
   for (const id of [...S.sel]) if (!S.roster.find(r => r.id === id)) S.sel.delete(id);
-  if (S.tab === 'ov') { $('#ovbody').innerHTML = overviewHTML(); return; }
+  if (S.tab === 'ov') { $('#ovbody').innerHTML = S.ovq ? solvedHTML(S.ovq) : overviewHTML(); return; }
   if (S.tab === 'cl') { $('#clbody').innerHTML = classHTML(); if (S.lk?.v === 'day') lkDay(S.lk.d); return; }
   if (S.tab === 'bk') { bankRefresh(); return; }
   if (S.tab === 'md') { mediaRefresh(); return; }
@@ -1135,7 +1143,7 @@ function refresh() {
 const listen = (ref, fn) => S.unsub.push(onSnapshot(ref, fn, e => { console.error(e); msg('데이터를 읽을 권한이 없거나 연결이 끊겼어요. 보안 규칙을 새것으로 바꿨는지 확인하고 다시 로그인해 주세요.'); }));
 
 function startAdmin() {
-  stopAll(); S.day = today(); S.tab = 'ov'; setView('admin');
+  stopAll(); S.day = today(); S.tab = 'ov'; S.ovq = null; setView('admin');
   listen(collection(db, 'hw'), s => { S.hw = rows(s); refresh(); });
   listen(collection(db, 'roster'), s => { S.roster = rows(s); refresh(); });
   listen(collection(db, 'people'), s => { S.people = {}; for (const p of rows(s)) S.people[p.id] = p; refresh(); });
@@ -1221,7 +1229,7 @@ function pickChip(set, id) { if (id === 'all') { if (set.size === S.roster.lengt
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.pick) { S.pick = t.dataset.pick; landing(); return; }
-  if (t.dataset.tab) { S.tab = t.dataset.tab; S.editing = S.replying = null; adminFrame(); adminRefresh(); return; }
+  if (t.dataset.tab) { S.tab = t.dataset.tab; S.ovq = null; S.editing = S.replying = null; adminFrame(); adminRefresh(); return; }
   if (t.dataset.day) { const n = +t.dataset.day; goDay(n === 0 ? today() : shift(S.day, n)); return; }
   if (t.dataset.goto) { goDay(t.dataset.goto); const el = t.dataset.rid && document.getElementById('n-' + t.dataset.rid); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   if (t.dataset.sel) { pickChip(S.sel, t.dataset.sel); return; }
@@ -1267,6 +1275,8 @@ document.addEventListener('click', async e => {
   if (t.dataset.pend) { const L = pendingNotes(), one = L.length === 1 && L[0]; if (!L.length) return;
     S.tab = 'hw'; S.editing = S.replying = null; if (one) S.day = one.h.date; adminFrame(); adminRefresh();
     (one ? document.getElementById('n-' + one.h.id) : $('#inbox'))?.scrollIntoView({ block: one ? 'center' : 'start' }); return; }
+  if (t.dataset.ovq !== undefined) { const open = !!t.dataset.ovq; if (open) S.ovY = scrollY;
+    S.ovq = open ? { rid: t.dataset.ovq, day: t.dataset.d } : null; adminRefresh(); scrollTo(0, open ? 0 : S.ovY); if (open) $('#ovqh').focus({ preventScroll: true }); return; }
   if (t.dataset.ovw) { const n = +t.dataset.ovw; S.ovEnd = n === 0 ? today() : shift(S.ovEnd, n); adminRefresh(); return; }
   if (t.id === 'vclose') { closeViewer(); return; }
   if (t.id === 'vdel') {
