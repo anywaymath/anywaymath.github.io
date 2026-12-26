@@ -62,12 +62,18 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ov td small{display:block;color:var(--mute);font-size:11px;line-height:1.35;white-space:normal;font-weight:400}
 .ov th{font-weight:500;color:var(--mute);text-align:center;padding:4px 2px;line-height:1.3}
 .ov th:first-child,.ov td:first-child{text-align:left;padding-right:4px;overflow-wrap:anywhere}
-.ov td{text-align:center;padding:0}
+.ov td{text-align:center;padding:0}.ov td+td{vertical-align:top}
 .ov .c{width:100%;min-height:40px;padding:0;border-radius:8px;font-size:12px;font-variant-numeric:tabular-nums;background:var(--card)}
 .c.full{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
 .c.part{background:var(--yel);border-color:var(--yel);color:#1b1c22}
 .c.miss{background:light-dark(#fde3e4,#4a1d22);border-color:var(--red);color:var(--red)}
 .c.none{color:var(--mute);border-style:dashed}
+.qn{display:block;margin-top:3px;padding:2px 0;border:1px solid var(--blue);border-radius:8px;color:var(--blue);font-size:12px;font-weight:700;line-height:1.5;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+.ovk{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-bottom:8px}
+.ovk i{font-style:normal;font-size:12px;font-weight:700;border:1px solid var(--mute);border-radius:6px;padding:1px 6px;margin-right:6px}
+.ovk .k2 i{border-color:var(--blue);color:var(--blue)}
+button.stat{text-align:left;font-weight:400}
+@media(max-width:480px){.qn{font-size:11px;letter-spacing:-.06em}}
 .ovs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin-top:20px}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:4px;vertical-align:-1px}
@@ -1037,6 +1043,13 @@ lkd.addEventListener('change', e => {
   if (e.target.id === 'lkd0' && e.target.value && !S.lk.ed && !$('#lkrep').checked) { S.lk.days = new Set([pd(e.target.value).getDay()]); lkd.querySelectorAll('.dtg').forEach(b => b.setAttribute('aria-pressed', S.lk.days.has(+b.dataset.n))); }
   lkPreview();
 });
+/* 그날 푼 퀴즈 수(n)와 맞은 수(ok). 문제가 나온 날이 아니라 학생이 제출한 날(at) 기준이고, 채점할 수 없는 삭제된 문제는 세지 않아요. */
+function quizCount(rid, day) {
+  let n = 0, ok = 0;
+  for (const a of S.batt) { const key = a.rid === rid && S.bank.some(q => q.id === a.qid) && bkeyOf(a.qid); if (!key) continue;
+    for (const h of a.hist || []) if (h.at && ymd(new Date(h.at)) === day) { n++; if (bAllOk(key, h.ans)) ok++; } }
+  return { n, ok };
+}
 function overviewHTML() {
   if (!S.roster.length) return '<p class="empty">먼저 [학생·학부모] 탭에서 학생을 추가해 주세요.</p>';
   const days = Array.from({ length: 7 }, (_, i) => shift(S.ovEnd, i - 6)), td = today();
@@ -1044,15 +1057,16 @@ function overviewHTML() {
   const body = byName().map(r => {
     const done = doneOf(r.id), late = lateFor(r.id, done).length; let wn = 0, wk = 0;
     const t = hwFor(r.id, td); if (t.length) { gotT++; if (t.every(h => done[h.id])) doneT++; } if (late) lateN++;
-    const cells = days.map(d => { const its = hwFor(r.id, d), k = its.filter(h => done[h.id]).length; wn += its.length; wk += k;
+    const cells = days.map(d => { const its = hwFor(r.id, d), k = its.filter(h => done[h.id]).length, qz = quizCount(r.id, d); wn += its.length; wk += k;
       const cls = !its.length ? 'none' : k === its.length ? 'full' : k ? 'part' : d < td ? 'miss' : '';
-      return `<td><button class="c ${cls}" data-ov="${d}" aria-label="${esc(r.name)} ${md(d)} ${its.length ? `${k}/${its.length}` : '숙제 없음'}">${its.length ? `${k}/${its.length}` : '-'}</button></td>`; }).join('');
+      return `<td><button class="c ${cls}" data-ov="${d}" aria-label="${esc(r.name)} ${md(d)} ${its.length ? `${k}/${its.length}` : '숙제 없음'}">${its.length ? `${k}/${its.length}` : '-'}</button>${qz.n ? `<span class="qn" title="퀴즈 ${qz.n}문제 풀고 ${qz.ok}문제 맞음">${qz.ok}/${qz.n}</span>` : ''}</td>`; }).join('');
     return `<tr><td><b>${esc(r.name)}</b><small>7일 ${wn ? Math.round(wk / wn * 100) + '%' : '-'}${late ? ` · <b class="lt">밀린 ${late}</b>` : ''}</small></td>${cells}</tr>`; }).join('');
   const pend = pendingNotes().length;
-  return `<div class="ovs"><div class="stat"><b>${doneT}/${gotT}</b>오늘 숙제 다 한 학생</div><div class="stat ${lateN ? 'bad' : ''}"><b>${lateN}</b>밀린 숙제 있는 학생</div><div class="stat ${pend ? 'bad' : ''}"><b>${pend}</b>답글 기다리는 메모</div></div>
+  return `<div class="ovs"><div class="stat"><b>${doneT}/${gotT}</b>오늘 숙제 다 한 학생</div><div class="stat ${lateN ? 'bad' : ''}"><b>${lateN}</b>밀린 숙제 있는 학생</div>${pend ? `<button class="stat bad" data-pend="1"><b>${pend}</b>답글 기다리는 메모 ›</button>` : '<div class="stat"><b>0</b>답글 기다리는 메모</div>'}</div>
   <div class="dnav"><button data-ovw="-7" aria-label="이전 주">◀</button><b>${md(days[0])} ~ ${md(days[6])}</b><button data-ovw="7" aria-label="다음 주">▶</button>${S.ovEnd !== td ? '<button data-ovw="0">이번 주</button>' : ''}</div>
+  <div class="ovk"><span><i>위 칸</i>숙제 (한 수/낸 수)</span><span class="k2"><i>아래 칸</i>퀴즈 (맞은 수/푼 수)</span></div>
   <div class="scroll"><table class="ov"><tr><th>학생</th>${days.map(d => `<th>${pd(d).getMonth() + 1}/${pd(d).getDate()}<br>${'일월화수목금토'[pd(d).getDay()]}</th>`).join('')}</tr>${body}</table></div>
-  <div class="legend"><span><i style="background:var(--ok)"></i>다 함</span><span><i style="background:var(--yel)"></i>일부만</span><span><i style="background:var(--red)"></i>안 함</span><span>칸을 누르면 그날 숙제 화면으로 가요</span></div>`;
+  <div class="legend"><span><i style="background:var(--ok)"></i>다 함</span><span><i style="background:var(--yel)"></i>일부만</span><span><i style="background:var(--red)"></i>안 함</span><span>숙제 칸을 누르면 그날 숙제 화면으로 가요</span></div>`;
 }
 function adminRefresh() {
   for (const id of [...S.sel]) if (!S.roster.find(r => r.id === id)) S.sel.delete(id);
@@ -1249,6 +1263,10 @@ document.addEventListener('click', async e => {
   if (t.dataset.mvx !== undefined) { closeMedia(); return; }
   if (t.dataset.stab) { S.stab = t.dataset.stab; S.wnEdit = null; refresh(); return; }
   if (t.dataset.ov) { S.tab = 'hw'; S.day = t.dataset.ov; adminFrame(); adminRefresh(); window.scrollTo(0, 0); return; }
+  // 답글 기다리는 메모: 하나면 그 메모로, 여러 개면 숙제 관리 맨 위의 메모 목록으로 가요
+  if (t.dataset.pend) { const L = pendingNotes(), one = L.length === 1 && L[0]; if (!L.length) return;
+    S.tab = 'hw'; S.editing = S.replying = null; if (one) S.day = one.h.date; adminFrame(); adminRefresh();
+    (one ? document.getElementById('n-' + one.h.id) : $('#inbox'))?.scrollIntoView({ block: one ? 'center' : 'start' }); return; }
   if (t.dataset.ovw) { const n = +t.dataset.ovw; S.ovEnd = n === 0 ? today() : shift(S.ovEnd, n); adminRefresh(); return; }
   if (t.id === 'vclose') { closeViewer(); return; }
   if (t.id === 'vdel') {
