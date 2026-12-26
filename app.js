@@ -68,10 +68,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .c.part{background:var(--yel);border-color:var(--yel);color:#1b1c22}
 .c.miss{background:light-dark(#fde3e4,#4a1d22);border-color:var(--red);color:var(--red)}
 .c.none{color:var(--mute);border-style:dashed}
-.qn{display:block;margin-top:3px;padding:2px 0;border:1px solid var(--blue);border-radius:8px;color:var(--blue);font-size:11px;line-height:1.35;letter-spacing:-.03em;white-space:nowrap}
-.qn b{display:block;color:var(--red)}
+.qn{display:block;margin-top:3px;padding:2px 0;border:1px solid var(--blue);border-radius:8px;color:var(--blue);font-size:12px;font-weight:700;line-height:1.5;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
 button.stat{text-align:left;font-weight:400}
-@media(max-width:480px){.qn{font-size:10px;letter-spacing:-.08em}}
+@media(max-width:480px){.qn{font-size:11px;letter-spacing:-.06em}}
 .ovs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin-top:20px}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:4px;vertical-align:-1px}
@@ -999,12 +998,12 @@ lkd.addEventListener('change', e => {
   if (e.target.id === 'lkd0' && e.target.value && !S.lk.ed && !$('#lkrep').checked) { S.lk.days = new Set([pd(e.target.value).getDay()]); lkd.querySelectorAll('.dtg').forEach(b => b.setAttribute('aria-pressed', S.lk.days.has(+b.dataset.n))); }
   lkPreview();
 });
-/* 그날 푼 퀴즈 수와 틀린 수. 문제가 나온 날이 아니라 학생이 제출한 날(at) 기준이고, 삭제된 문제는 푼 수에만 들어가요. */
+/* 그날 푼 퀴즈 수(n)와 맞은 수(ok). 문제가 나온 날이 아니라 학생이 제출한 날(at) 기준이고, 채점할 수 없는 삭제된 문제는 세지 않아요. */
 function quizCount(rid, day) {
-  let n = 0, x = 0;
-  for (const a of S.batt) if (a.rid === rid) for (const h of a.hist || []) { if (!h.at || ymd(new Date(h.at)) !== day) continue;
-    n++; const key = bkeyOf(a.qid); if (key && S.bank.some(q => q.id === a.qid) && !bAllOk(key, h.ans)) x++; }
-  return { n, x };
+  let n = 0, ok = 0;
+  for (const a of S.batt) { const key = a.rid === rid && S.bank.some(q => q.id === a.qid) && bkeyOf(a.qid); if (!key) continue;
+    for (const h of a.hist || []) if (h.at && ymd(new Date(h.at)) === day) { n++; if (bAllOk(key, h.ans)) ok++; } }
+  return { n, ok };
 }
 function overviewHTML() {
   if (!S.roster.length) return '<p class="empty">먼저 [학생·학부모] 탭에서 학생을 추가해 주세요.</p>';
@@ -1015,13 +1014,13 @@ function overviewHTML() {
     const t = hwFor(r.id, td); if (t.length) { gotT++; if (t.every(h => done[h.id])) doneT++; } if (late) lateN++;
     const cells = days.map(d => { const its = hwFor(r.id, d), k = its.filter(h => done[h.id]).length, qz = quizCount(r.id, d); wn += its.length; wk += k;
       const cls = !its.length ? 'none' : k === its.length ? 'full' : k ? 'part' : d < td ? 'miss' : '';
-      return `<td><button class="c ${cls}" data-ov="${d}" aria-label="${esc(r.name)} ${md(d)} ${its.length ? `${k}/${its.length}` : '숙제 없음'}">${its.length ? `${k}/${its.length}` : '-'}</button>${qz.n ? `<span class="qn">푼 ${qz.n}${qz.x ? `<b>틀린 ${qz.x}</b>` : '<br>틀린 0'}</span>` : ''}</td>`; }).join('');
+      return `<td><button class="c ${cls}" data-ov="${d}" aria-label="${esc(r.name)} ${md(d)} ${its.length ? `${k}/${its.length}` : '숙제 없음'}">${its.length ? `${k}/${its.length}` : '-'}</button>${qz.n ? `<span class="qn" title="퀴즈 ${qz.n}문제 풀고 ${qz.ok}문제 맞음">${qz.ok}/${qz.n}</span>` : ''}</td>`; }).join('');
     return `<tr><td><b>${esc(r.name)}</b><small>7일 ${wn ? Math.round(wk / wn * 100) + '%' : '-'}${late ? ` · <b class="lt">밀린 ${late}</b>` : ''}</small></td>${cells}</tr>`; }).join('');
   const pend = pendingNotes().length;
   return `<div class="ovs"><div class="stat"><b>${doneT}/${gotT}</b>오늘 숙제 다 한 학생</div><div class="stat ${lateN ? 'bad' : ''}"><b>${lateN}</b>밀린 숙제 있는 학생</div>${pend ? `<button class="stat bad" data-pend="1"><b>${pend}</b>답글 기다리는 메모 ›</button>` : '<div class="stat"><b>0</b>답글 기다리는 메모</div>'}</div>
   <div class="dnav"><button data-ovw="-7" aria-label="이전 주">◀</button><b>${md(days[0])} ~ ${md(days[6])}</b><button data-ovw="7" aria-label="다음 주">▶</button>${S.ovEnd !== td ? '<button data-ovw="0">이번 주</button>' : ''}</div>
   <div class="scroll"><table class="ov"><tr><th>학생</th>${days.map(d => `<th>${pd(d).getMonth() + 1}/${pd(d).getDate()}<br>${'일월화수목금토'[pd(d).getDay()]}</th>`).join('')}</tr>${body}</table></div>
-  <div class="legend"><span><i style="background:var(--ok)"></i>다 함</span><span><i style="background:var(--yel)"></i>일부만</span><span><i style="background:var(--red)"></i>안 함</span><span>칸을 누르면 그날 숙제 화면으로 가요</span><span><i style="border:1px solid var(--blue)"></i>그날 푼 퀴즈 수 · 틀린 수</span></div>`;
+  <div class="legend"><span><i style="background:var(--ok)"></i>다 함</span><span><i style="background:var(--yel)"></i>일부만</span><span><i style="background:var(--red)"></i>안 함</span><span>칸을 누르면 그날 숙제 화면으로 가요</span><span><i style="border:1px solid var(--blue)"></i>퀴즈 맞은 수/푼 수</span></div>`;
 }
 function adminRefresh() {
   for (const id of [...S.sel]) if (!S.roster.find(r => r.id === id)) S.sel.delete(id);
