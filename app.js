@@ -69,6 +69,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .c.miss{background:light-dark(#fde3e4,#4a1d22);border-color:var(--red);color:var(--red)}
 .c.none{color:var(--mute);border-style:dashed}
 .qn{display:block;margin-top:3px;padding:2px 0;border:1px solid var(--blue);border-radius:8px;color:var(--blue);font-size:12px;font-weight:700;line-height:1.5;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+.ovk{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-bottom:8px}
+.ovk i{font-style:normal;font-size:12px;font-weight:700;border:1px solid var(--mute);border-radius:6px;padding:1px 6px;margin-right:6px}
+.ovk .k2 i{border-color:var(--blue);color:var(--blue)}
 button.stat{text-align:left;font-weight:400}
 @media(max-width:480px){.qn{font-size:11px;letter-spacing:-.06em}}
 .ovs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin-top:20px}
@@ -1019,8 +1022,9 @@ function overviewHTML() {
   const pend = pendingNotes().length;
   return `<div class="ovs"><div class="stat"><b>${doneT}/${gotT}</b>오늘 숙제 다 한 학생</div><div class="stat ${lateN ? 'bad' : ''}"><b>${lateN}</b>밀린 숙제 있는 학생</div>${pend ? `<button class="stat bad" data-pend="1"><b>${pend}</b>답글 기다리는 메모 ›</button>` : '<div class="stat"><b>0</b>답글 기다리는 메모</div>'}</div>
   <div class="dnav"><button data-ovw="-7" aria-label="이전 주">◀</button><b>${md(days[0])} ~ ${md(days[6])}</b><button data-ovw="7" aria-label="다음 주">▶</button>${S.ovEnd !== td ? '<button data-ovw="0">이번 주</button>' : ''}</div>
+  <div class="ovk"><span><i>위 칸</i>숙제 (한 수/낸 수)</span><span class="k2"><i>아래 칸</i>퀴즈 (맞은 수/푼 수)</span></div>
   <div class="scroll"><table class="ov"><tr><th>학생</th>${days.map(d => `<th>${pd(d).getMonth() + 1}/${pd(d).getDate()}<br>${'일월화수목금토'[pd(d).getDay()]}</th>`).join('')}</tr>${body}</table></div>
-  <div class="legend"><span><i style="background:var(--ok)"></i>다 함</span><span><i style="background:var(--yel)"></i>일부만</span><span><i style="background:var(--red)"></i>안 함</span><span>칸을 누르면 그날 숙제 화면으로 가요</span><span><i style="border:1px solid var(--blue)"></i>퀴즈 맞은 수/푼 수</span></div>`;
+  <div class="legend"><span><i style="background:var(--ok)"></i>다 함</span><span><i style="background:var(--yel)"></i>일부만</span><span><i style="background:var(--red)"></i>안 함</span><span>숙제 칸을 누르면 그날 숙제 화면으로 가요</span></div>`;
 }
 function adminRefresh() {
   for (const id of [...S.sel]) if (!S.roster.find(r => r.id === id)) S.sel.delete(id);
