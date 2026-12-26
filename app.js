@@ -410,6 +410,8 @@ const bText = q => tfOf(q) ? String(q.text).replace(/\n(?=\s*[ㄱ-ㅎ]\.)/g, '\n
 /* 학생에게는 문제 앞의 [개념 빈칸]·[참·거짓] 머리표를 빼고 보여 줘요(문제은행 원본은 그대로). */
 const noTag = t => String(t ?? '').replace(/^\s*\[(?:개념\s*빈칸|참·거짓)\]\s*/, '');
 const bShow = (q, v) => { const mc = mcOf(q), o = mc && mc.opts.find(x => x.c === String(v ?? '').trim()); return o ? `${o.c} ${o.t}` : String(v ?? ''); };
+/* 채점한 뒤 답 앞에 붙는 빈칸 이름. 이름이 '정답'이면 학생이 쓴 답이 정답처럼 보여서 빼요. */
+const ansLabel = (l, j) => { const t = String(l || '').trim(); return t === '정답' ? '' : t || `빈칸 ${j + 1}`; };
 const qday = () => ymd(new Date(Date.now() - 9 * 3600e3));
 const bkey = q => q.cat + '/' + q.sub;
 const attOf = (rid, qid) => S.batt.find(a => a.id === rid + '_' + qid);
@@ -526,7 +528,7 @@ function bqHTML(q, rid, d, mode, i) {
       return `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><p class="tfr">내 답 <b>${esc(done.ans?.[j] || '(안 고름)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(String(key[j]).split(',')[0])}</b>`) : ''}</p></div>`; }).join('')}`; }
   else if (done) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
     body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? (mc ? '○ 맞았어요!' : '○ 다 맞았어요!') : (mc ? '× 틀렸어요' : '× 틀린 빈칸이 있어요')}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
-      return `${esc(l || `빈칸 ${j + 1}`)}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
+      return `${esc(ansLabel(l, j) || '내 답')}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
   else if (mode === 'student' && tf) { const A = S.bans[q.id] || [];
     body = tf.items.map((it, j) => `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><div class="choices tf">${['참', '거짓'].map(v => `<button type="button" data-btf="${esc(q.id)}" data-bi="${j}" data-v="${v}" aria-pressed="${A[j] === v}">${v}</button>`).join('')}</div></div>`).join('') + `<div class="row"><button class="pri" data-act="bsub" data-id="${esc(q.id)}"${sk}>전체 제출</button></div>`; }
   else if (mode === 'student' && mc) { const A = S.bans[q.id] || [];
@@ -614,7 +616,7 @@ function wnTabHTML(rid, mode) {
   const left = items.filter(i => !i.ok).length, shown = S.wnAll ? items : items.filter(i => !i.ok);
   const card = it => { const editing = me && S.wnEdit === it.key, pics = it.t === 'x' ? ph['w_' + it.x.id] || [] : [];
     const head = it.t === 'b'
-      ? `<span class="src">빈칸 퀴즈 · ${mode === 'view' ? `${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ` : ''}${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(mode === 'view' ? bText(it.w.q) : noTag(bText(it.w.q)))}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)}: 내 답 <b>${esc(it.w.last.ans?.[j] ? bShow(it.w.q, it.w.last.ans[j]) : '(안 씀)')}</b> · 정답 <b>${esc(bShow(it.w.q, String(it.w.key[j]).split(',')[0]))}</b>`).join('<br>')}</p>`
+      ? `<span class="src">빈칸 퀴즈 · ${mode === 'view' ? `${esc(it.w.q.cat)} · ${esc(it.w.q.sub)} · ` : ''}${md(it.w.last.day)}</span>${bImgTag(it.w.q)}${it.w.q.text ? `<p class="qt">${esc(mode === 'view' ? bText(it.w.q) : noTag(bText(it.w.q)))}</p>` : ''}<p class="bres">${(it.w.q.labels || ['']).map((l, j) => `${ansLabel(l, j) ? `${esc(ansLabel(l, j))}: ` : ''}내 답 <b>${esc(it.w.last.ans?.[j] ? bShow(it.w.q, it.w.last.ans[j]) : '(안 씀)')}</b> · 정답 <b>${esc(bShow(it.w.q, String(it.w.key[j]).split(',')[0]))}</b>`).join('<br>')}</p>`
       : `<span class="src">직접 추가 · ${clock(it.x.at)}</span><p class="qt"><b>${esc(it.x.title)}</b></p>${thumbs(pics, me)}`;
     const memo = editing
       ? `<textarea id="wnv" rows="3" maxlength="800" placeholder="왜 틀렸는지, 바른 풀이를 적어 봐요">${esc(it.memo)}</textarea><div class="row" style="margin-top:6px"><button class="mini pri" data-act="wnsave" data-id="${esc(it.key)}">저장</button><button class="mini" data-act="wncancel">취소</button></div>`
