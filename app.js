@@ -466,6 +466,8 @@ const bImgTag = (q, cls = 'bimg') => { if (!q.hasImg) return ''; const d = S.bim
 const bkeyOf = id => Array.isArray(S.bkeys[id]) ? S.bkeys[id] : null;
 /* 범위를 안 골랐거나, 고른 범위에 문제가 하나도 없으면(예: 문제은행 분류가 바뀜) 문제은행 전체에서 출제 */
 const rangePool = r => { const range = new Set(r?.range || []); return S.bank.filter(q => range.has(bkey(q))); };
+/* 학생별 아침 자동 출제 문제 수 (선생님이 정함, 기본 2개) */
+const QN_MAX = 10, qnOf = r => Math.min(QN_MAX, Math.max(1, Math.round(+r?.qn) || 2));
 const poolFor = r => { const p = rangePool(r); return p.length ? p : S.bank; };
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /* 한 번 낸 문제 묶음(bdaily 문서): 아침 자동 출제는 set이 없고, 선생님이 바로 낸 묶음은 set 값이 있어요. */
@@ -499,7 +501,7 @@ async function ensureDaily() {
   if (!poolFor(S.roster[0]).length) return;
   S.dailyBusy = id;
   try {
-    const pick = await pickQs(rid, S.roster[0], 2, day, new Set(openSets(rid).flatMap(d => d.qids || [])));
+    const pick = await pickQs(rid, S.roster[0], qnOf(S.roster[0]), day, new Set(openSets(rid).flatMap(d => d.qids || [])));
     if (pick.length) await setDoc(doc(db, 'bdaily', id), { rid, day, qids: pick, at: Date.now() });
   } catch (e) { console.error(e); }
 }
@@ -726,14 +728,14 @@ function adminFrame() {
     tb.innerHTML = `<div class="panel"><h2 style="margin-top:0">지금 문제 내기</h2><p class="note" style="margin-top:0">고른 학생에게 바로 빈칸 문제가 나가요. 학생마다 아래 '학생별 출제 범위'에서, 안 푼 문제·틀린 문제부터 골라요. 학생이 앱을 열면 보여요.</p>
     <fieldset class="pick"><legend>받을 학생</legend><div class="chips" id="bpwho"></div></fieldset>
     <div class="row"><label class="il">문제 수<select id="bpn" style="width:auto">${Array.from({ length: 10 }, (_, i) => `<option${i === 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></label><button type="button" class="pri" data-bact="push">지금 문제 내기</button><span class="note" id="bpmsg" role="status"></span></div>
-    <h3>아침 9시 자동 출제</h3><p class="note" style="margin-top:0">파란색인 학생에게만 매일 아침 9시에 2문제가 자동으로 나가요. 눌러서 끄고 켤 수 있어요.</p><div class="chips" id="bpauto"></div></div>
+    <h3>아침 9시 자동 출제</h3><p class="note" style="margin-top:0">파란색인 학생에게만 매일 아침 9시에 문제가 자동으로 나가요. 문제 수는 아래 학생별 출제 범위에서 학생 이름을 눌러 정해요(기본 2문제). 눌러서 끄고 켤 수 있어요.</p><div class="chips" id="bpauto"></div></div>
     <form class="panel" id="bkf"><h2 style="margin-top:0" id="bkfh">빈칸 문제 넣기</h2>
     <div class="grid"><label>대분류<select id="bcat">${cats.map(c => `<option${c === c0 ? ' selected' : ''}>${c}</option>`).join('')}</select></label><label>소분류<select id="bsub">${CATS[c0].map(x => `<option${x === S.bdraft.sub ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
     <label style="margin-top:12px">문제 그림 (수식을 쓴 이미지·교재 사진)<input type="file" id="bimgin" accept="image/*"></label><div id="bprev"></div>
     <label style="margin-top:12px">문제 글 (선택)<textarea id="btext" rows="2" maxlength="600" placeholder="그림만으로 충분하면 비워도 돼요"></textarea></label>
     <div id="bbl"></div><div class="row"><button type="button" class="mini" data-bact="add">+ 빈칸 추가</button></div>
     <div class="row"><button class="pri" type="submit" id="bsave">문제 저장</button><button type="button" id="bcancel" data-bact="cancel" hidden>수정 취소</button><span class="note" id="bmsg" role="status"></span></div></form>
-    <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 2문제가 자동으로 나가요. 아무것도 체크하지 않으면 문제은행 전체에서 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
+    <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 정한 개수(기본 2문제)만큼 자동으로 나가요. 학생 이름을 눌러 하루 문제 수와 범위를 고르세요. 아무것도 체크하지 않으면 문제은행 전체에서 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
     <h2>빈칸 퀴즈 결과 (오늘 · 아직 안 끝난 것)</h2><ul class="adm" id="bkres"></ul>
     <h2>문제 목록</h2><div class="row" style="margin-top:0"><select id="bkfilter" style="width:auto">${filterOpts()}</select><span class="note" id="bimsg" role="status">${esc(S.bimsg)}</span></div><ul class="adm" id="bklist"></ul>`;
     renderBlanks([{ l: '', a: '' }]);
@@ -783,7 +785,7 @@ function bankRefresh() {
   const all = S.bank.slice().sort((a, b) => (b.at || 0) - (a.at || 0)), f = S.bkf;
   const keep = { ...Object.fromEntries([...document.querySelectorAll('#bkrange details')].map(d => [d.dataset.rid, d.open])) };
   $('#bkrange').innerHTML = S.roster.length ? byName().map(r => { const set = new Set(r.range || []), n = S.bank.filter(q => set.has(bkey(q))).length, live = [...set].filter(hasCat).length;
-    return `<li data-rid="${esc(r.id)}"><details${keep[r.id] ? ' open' : ''} data-rid="${esc(r.id)}"><summary style="margin:0;color:var(--ink)"><b>${esc(r.name)}</b> <span class="note" style="margin:0">${set.size && n ? `${live}개 단원 · 문제 ${n}개` : set.size ? `고른 범위에 문제가 없어서 전체 ${S.bank.length}문제에서 나가요 · 범위를 다시 골라 주세요` : `전체 범위 · 문제 ${S.bank.length}개`}</span></summary><div class="rng">${Object.entries(CATS).map(([c, subs]) => { const on = subs.filter(x => set.has(c + '/' + x)).length;
+    return `<li data-rid="${esc(r.id)}"><details${keep[r.id] ? ' open' : ''} data-rid="${esc(r.id)}"><summary style="margin:0;color:var(--ink)"><b>${esc(r.name)}</b> <span class="note" style="margin:0">하루 ${qnOf(r)}문제 · ${set.size && n ? `${live}개 단원 · 문제 ${n}개` : set.size ? `고른 범위에 문제가 없어서 전체 ${S.bank.length}문제에서 나가요 · 범위를 다시 골라 주세요` : `전체 범위 · 문제 ${S.bank.length}개`}</span></summary><div class="rng"><label class="ck" style="margin-bottom:8px"><b>하루 문제 수</b> <select data-qn style="width:auto">${Array.from({ length: QN_MAX }, (_, i) => i + 1).map(k => `<option value="${k}"${k === qnOf(r) ? ' selected' : ''}>${k}개</option>`).join('')}</select></label>${Object.entries(CATS).map(([c, subs]) => { const on = subs.filter(x => set.has(c + '/' + x)).length;
       return `<div class="rg"><label class="ck"><input type="checkbox" data-rc="${c}"${on === subs.length ? ' checked' : ''}${on && on < subs.length ? ' data-mixed="1"' : ''}><b>${c}</b></label>${subs.map(x => `<label class="ck"><input type="checkbox" data-rs="${c}/${x}"${set.has(c + '/' + x) ? ' checked' : ''}>${x}</label>`).join('')}</div>`; }).join('')}</div></details></li>`; }).join('') : '<p class="empty">먼저 학생을 추가해 주세요.</p>';
   document.querySelectorAll('[data-mixed]').forEach(el => { el.indeterminate = true; });
   for (const id of [...S.bsel]) if (!S.roster.some(r => r.id === id)) S.bsel.delete(id);
@@ -1385,6 +1387,8 @@ document.addEventListener('change', async e => {
   if (e.target.id === 'bkfilter') { S.bkf = e.target.value; bankRefresh(); return; }
   if (e.target.id === 'bimgin') { const f = e.target.files?.[0]; if (!f) return; $('#bprev').innerHTML = '<p class="note">그림 줄이는 중…</p>';
     try { S.bdraft.img = await shrink(f, 1600, 0.85, 700000); S.bdraft.keep = false; $('#bprev').innerHTML = `<img class="bimg" src="${S.bdraft.img}" alt="미리보기"><button type="button" class="mini" data-bact="noimg">그림 빼기</button>`; } catch { $('#bprev').innerHTML = '<p class="err">그림을 열 수 없어요.</p>'; } return; }
+  if (e.target.dataset?.qn !== undefined) { const r = S.roster.find(x => x.id === e.target.closest('li[data-rid]')?.dataset.rid); if (!r) return;
+    save(() => updateDoc(doc(db, 'roster', r.id), { qn: qnOf({ qn: e.target.value }) })); return; }
   if (e.target.dataset?.rc || e.target.dataset?.rs) {
     const li = e.target.closest('li[data-rid]'), r = S.roster.find(x => x.id === li?.dataset.rid); if (!r) return;
     const set = new Set(r.range || []);
@@ -1444,3 +1448,9 @@ document.addEventListener('submit', async e => {
     if (await save(() => b.commit(), btn)) f.reset();
   }
 });
+
+/* 앱을 켜 둔 채로 아침 9시가 지나도 새 문제가 나오도록, 날짜가 바뀌었는지 1분마다·앱으로 돌아올 때 확인해요. */
+let lastQday = qday();
+const dayCheck = () => { if (qday() === lastQday) return; lastQday = qday(); if (S.view === 'student' || S.view === 'parent' || S.view === 'admin') refresh(true); };
+setInterval(dayCheck, 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) dayCheck(); });
