@@ -1,5 +1,5 @@
 // 앱 화면을 저장해 두어 빨리 열리게 합니다. 항상 최신 파일을 먼저 시도해요.
-const CACHE = 'hw-v4';
+const CACHE = 'hw-v5';
 const SHELL = ['./', './index.html', './app.js', './variants.js', './config.js', './manifest.webmanifest', './icon-192.png'];
 
 self.addEventListener('install', e => {

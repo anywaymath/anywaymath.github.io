@@ -2,7 +2,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { hasVariant, variantOf, seedOf } from './variants.js';
+import { hasVariant, variantOf, seedOf, autoVariant } from './variants.js';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -467,24 +467,25 @@ async function loadBKey(id) { if (S.bkeys[id] !== undefined) return; S.bkeys[id]
 async function loadBImg(id) { if (S.bimg[id] !== undefined) return; S.bimg[id] = 'loading'; try { const x = await getDoc(doc(db, 'bankImg', id)); S.bimg[id] = x.exists() ? safeImg(x.data().data) || 'gone' : 'gone'; } catch { S.bimg[id] = 'gone'; } refresh(); }
 const bImgTag = (q, cls = 'bimg') => { if (!q.hasImg) return ''; const d = S.bimg[q.id]; if (d === undefined) loadBImg(q.id); return d && d !== 'loading' && d !== 'gone' ? `<img class="${cls}" src="${d}" alt="문제 그림">` : `<p class="note">${d === 'gone' ? '그림이 없어요' : '그림 불러오는 중…'}</p>`; };
 const bkeyOf = id => Array.isArray(S.bkeys[id]) ? S.bkeys[id] : null;
-/* 숫자 바꿔 내기(variants.js): 한 번이라도 맞힌 교재 빈칸 문제는 다음부터 숫자를 바꿔서 내요.
-   바꿔 낸 번호는 제출할 때 hist의 v에 남겨서, 나중에도 학생이 푼 숫자 그대로 보여 주고 채점해요.
-   선생님이 고친 문제는 바꾸지 않아요(고친 내용과 어긋날 수 있어요). */
-const canVary = q => !q.edited && !q.hasImg && hasVariant(q.id);
-const vqOf = (q, v) => { const x = v ? variantOf(q.id, v) : null; return x ? { ...q, text: x.text } : q; };
-const vkeyOf = (id, v) => v ? variantOf(id, v)?.ans || null : bkeyOf(id);
-/* 이 묶음에서 낼 번호: 0은 원래 문제, null은 전에 맞혔는지 확인하는 중 */
+/* 숫자 바꿔 내기(variants.js): 두 번 이상 맞힌 문제는 다음부터 숫자를 바꿔서 내요.
+   교재 문제는 문제마다 정해 둔 식으로, 선생님이 직접 넣거나 고친 문제는 정답의 계산식(5C2, 3^5 등)을 읽어서 바꿔요.
+   바꿔 낸 번호·글·정답은 제출할 때 hist의 v·vt·va에 남겨서, 문제를 나중에 고쳐도 학생이 푼 그대로 보여 주고 채점해요. */
+const VARY_AFTER = 2;
+const makeV = (q, v) => q.nov || q.hasImg || !v ? null : hasVariant(q.id) && !q.edited ? variantOf(q.id, v) : bkeyOf(q.id) ? autoVariant(q, bkeyOf(q.id), v, calc) : null;
+/* 푼 기록 h에 남은 변형 문제. 원래 문제로 푼 기록이면 null */
+const hVar = (id, h) => !h?.v ? null : h.vt && Array.isArray(h.va) ? { text: h.vt, ans: h.va } : variantOf(id, h.v);
+const withV = (q, x) => x ? { ...q, text: x.text } : q;
+const hKey = (id, h) => h?.v ? hVar(id, h)?.ans || null : bkeyOf(id);
+/* 이 묶음에서 낼 변형 문제 { v, text, ans }. 0은 원래 문제, null은 전에 맞혔는지 확인하는 중 */
 function nextV(q, rid, d) {
   const prev = (attOf(rid, q.id)?.hist || []).filter(h => !(h.day === d.day && (h.set || '') === setKey(d)));
-  if (!prev.length || !canVary(q)) return 0;
-  if (!prev.some(h => h.v && bAllOk(vkeyOf(q.id, h.v), h.ans))) {
-    const key = bkeyOf(q.id);
-    if (!key) { if (S.bkeys[q.id] === 'none') return 0; loadBKey(q.id); return null; }
-    if (!prev.some(h => !h.v && bAllOk(key, h.ans))) return 0;
-  }
-  const stem = n => vqOf(q, n).text.split('\n')[0], seen = new Set(prev.map(h => stem(h.v))); let v = seedOf(`${rid}|${q.id}|${d.day}|${setKey(d)}`);
-  for (let i = 0; i < 60 && seen.has(stem(v)); i++) v++; // 보기 순서만 바뀐 문제가 아니라 숫자가 다른 문제로
-  return v;
+  if (prev.length < VARY_AFTER || q.nov || q.hasImg || tfOf(q)) return 0;
+  if (!bkeyOf(q.id)) { if (S.bkeys[q.id] === 'none') return 0; loadBKey(q.id); return null; }
+  if (prev.filter(h => bAllOk(hKey(q.id, h), h.ans)).length < VARY_AFTER) return 0;
+  const stem = x => String(x?.text || q.text).split('\n')[0], seen = new Set(prev.map(h => stem(hVar(q.id, h))));
+  let v = seedOf(`${rid}|${q.id}|${d.day}|${setKey(d)}`), x = makeV(q, v); if (!x) return 0;
+  for (let i = 0; i < 60 && seen.has(stem(x)); i++) x = makeV(q, ++v); // 보기 순서만 바뀐 문제가 아니라 숫자가 다른 문제로
+  return { v, ...x };
 }
 /* 범위를 안 골랐거나, 고른 범위에 문제가 하나도 없으면(예: 문제은행 분류가 바뀜) 문제은행 전체에서 출제 */
 const rangePool = r => { const range = new Set(r?.range || []); return S.bank.filter(q => range.has(bkey(q))); };
@@ -511,7 +512,7 @@ async function pickQs(rid, r, n, day, skip) {
   const pri = [], later = [], recent = [];
   for (const q of pool) { const h = attOf(rid, q.id)?.hist || [], last = h[h.length - 1];
     if (!last) { pri.push(q); continue; }
-    if (!bAllOk(vkeyOf(q.id, last.v), last.ans)) pri.push(q); else if ((pd(day) - pd(last.day)) / 864e5 > 4) later.push(q); else recent.push(q); }
+    if (!bAllOk(hKey(q.id, last), last.ans)) pri.push(q); else if ((pd(day) - pd(last.day)) / 864e5 > 4) later.push(q); else recent.push(q); }
   // 문제가 모자라면 최근에 맞힌 문제로라도 채워요
   return [...shuffle(pri), ...shuffle(later), ...shuffle(recent)].slice(0, n).map(q => q.id);
 }
@@ -544,15 +545,15 @@ async function pushNow(btn) {
   } catch (e) { m.textContent = ''; fail(e); } finally { btn.disabled = false; }
 }
 function bqHTML(q0, rid, d, mode, i) {
-  const done = hOf(rid, q0.id, d), nv = done ? done.v || 0 : nextV(q0, rid, d);
-  if (nv === null) return `<div class="qq"><h3>${i + 1}번</h3><p class="note">문제 불러오는 중…</p></div>`;
-  const q = vqOf(q0, nv), labels = q.labels || [''], sk = ` data-set="${esc(d.id)}"`;
+  const done = hOf(rid, q0.id, d), nv = done ? hVar(q0.id, done) : nextV(q0, rid, d);
+  if (!done && nv === null) return `<div class="qq"><h3>${i + 1}번</h3><p class="note">문제 불러오는 중…</p></div>`;
+  const q = withV(q0, nv), labels = q.labels || [''], sk = ` data-set="${esc(d.id)}"`;
   let body;
   const mc = mcOf(q), tf = tfOf(q);
-  if (done && tf) { const key = vkeyOf(q.id, nv); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
+  if (done && tf) { const key = hKey(q.id, done); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
     body = `${key ? `<p class="bres"><span class="${all ? 'mo' : 'mx'}">${all ? '○ 다 맞았어요!' : '× 틀린 보기가 있어요'}</span></p>` : ''}${tf.items.map((it, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
       return `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><p class="tfr">내 답 <b>${esc(done.ans?.[j] || '(안 고름)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(String(key[j]).split(',')[0])}</b>`) : ''}</p></div>`; }).join('')}`; }
-  else if (done) { const key = vkeyOf(q.id, nv); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
+  else if (done) { const key = hKey(q.id, done); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
     body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? (mc ? '○ 맞았어요!' : '○ 다 맞았어요!') : (mc ? '× 틀렸어요' : '× 틀린 빈칸이 있어요')}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
       return `${esc(ansLabel(l, j) || '내 답')}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
   else if (mode === 'student' && tf) { const A = S.bans[q.id] || [];
@@ -579,7 +580,7 @@ const dailyLeft = rid => openSets(rid).reduce((n, d) => n + setLeft(rid, d), 0);
 function wrongItems(rid) {
   const out = [];
   for (const a of S.batt.filter(x => x.rid === rid)) { const q = S.bank.find(b => b.id === a.qid), last = a.hist?.[a.hist.length - 1]; if (!q || !last) continue;
-    const key = vkeyOf(q.id, last.v); if (!key) { loadBKey(q.id); continue; } if (!bAllOk(key, last.ans)) out.push({ k: 'b:' + q.id, q: vqOf(q, last.v), last, key, at: last.at }); }
+    const key = hKey(q.id, last); if (!key) { loadBKey(q.id); continue; } if (!bAllOk(key, last.ans)) out.push({ k: 'b:' + q.id, q: withV(q, hVar(q.id, last)), last, key, at: last.at }); }
   return out;
 }
 function wnCount(rid) { const wn = wnOf(rid); return wrongItems(rid).filter(w => !wn[w.k]?.ok).length + wnxOf(rid).filter(x => !x.ok).length; }
@@ -758,6 +759,7 @@ function adminFrame() {
     <label style="margin-top:12px">문제 그림 (수식을 쓴 이미지·교재 사진)<input type="file" id="bimgin" accept="image/*"></label><div id="bprev"></div>
     <label style="margin-top:12px">문제 글 (선택)<textarea id="btext" rows="2" maxlength="600" placeholder="그림만으로 충분하면 비워도 돼요"></textarea></label>
     <div id="bbl"></div><div class="row"><button type="button" class="mini" data-bact="add">+ 빈칸 추가</button></div>
+    <label class="ck" style="margin-top:12px"><input type="checkbox" id="bvary" checked> 두 번 맞힌 학생에게는 숫자를 바꿔서 내기</label><p class="note" style="margin-top:4px">정답에 계산식을 같이 적으면 자동으로 바꿔요. 예) 10,5C2 또는 243,3^5 · 객관식은 정답 보기가 계산식이면 돼요. 저장한 뒤 문제 목록의 [예시 보기]에서 확인하세요.</p>
     <div class="row"><button class="pri" type="submit" id="bsave">문제 저장</button><button type="button" id="bcancel" data-bact="cancel" hidden>수정 취소</button><span class="note" id="bmsg" role="status"></span></div></form>
     <h2>학생별 출제 범위</h2><p class="note">체크한 범위에서 매일 아침 9시에 정한 개수(기본 2문제)만큼 자동으로 나가요. 학생 이름을 눌러 하루 문제 수와 범위를 고르세요. 아무것도 체크하지 않으면 문제은행 전체에서 나가요. 안 푼 문제·틀린 문제가 먼저 나오고, 맞힌 문제는 4일 동안 안 나와요.</p><ul class="adm" id="bkrange"></ul>
     <h2>빈칸 퀴즈 결과 (오늘 · 아직 안 끝난 것)</h2><ul class="adm" id="bkres"></ul>
@@ -795,7 +797,7 @@ function bankForm(q) {
   const cat = q && CATS[q.cat] ? q.cat : CATS[S.bdraft.cat] ? S.bdraft.cat : Object.keys(CATS)[0];
   $('#bcat').value = cat; $('#bsub').innerHTML = CATS[cat].map(x => `<option>${x}</option>`).join('');
   if (q && CATS[cat].includes(q.sub)) $('#bsub').value = q.sub; else if (!q && S.bdraft.sub && CATS[cat].includes(S.bdraft.sub)) $('#bsub').value = S.bdraft.sub;
-  $('#btext').value = q?.text || '';
+  $('#btext').value = q?.text || ''; $('#bvary').checked = !q?.nov;
   const key = q ? bkeyOf(q.id) || [] : [];
   renderBlanks(q ? (q.labels || ['']).map((l, j) => ({ l: l || '', a: key[j] ?? '' })) : [{ l: '', a: '' }]);
   $('#bprev').innerHTML = q?.hasImg ? `<span id="bold">${bImgTag(q)}</span><button type="button" class="mini" data-bact="noimg">그림 빼기</button><p class="note">새 그림을 고르면 바뀌어요.</p>` : '';
@@ -818,16 +820,20 @@ function bankRefresh() {
   $('#bkres').innerHTML = S.roster.length ? byName().map(r => { const sets = openSets(r.id);
     if (!sets.length) return `<li><b>${esc(r.name)}</b> <span class="note" style="margin:0">${!poolFor(r).length ? '문제은행이 비어 있어요' : autoOn(r) ? '아직 오늘 문제를 안 열었어요' : '오늘 나간 문제가 없어요 (아침 자동 출제 꺼짐)'}</span></li>`;
     return `<li><b>${esc(r.name)}</b>${sets.map(d => `<br><span class="note" style="margin:0">${setTitle(d)}</span> ` + (d.qids || []).map(id => { const q = S.bank.find(x => x.id === id), h = hOf(r.id, id, d); if (!q) return '삭제된 문제';
-      return `${esc(q.sub)} ${h ? (bAllOk(vkeyOf(id, h.v), h.ans) ? '<span class="mo">○</span>' : '<span class="mx">×</span>') : '<span class="note" style="margin:0">안 품</span>'}`; }).join(' · ')).join('')}</li>`; }).join('') : '';
+      return `${esc(q.sub)} ${h ? (bAllOk(hKey(id, h), h.ans) ? '<span class="mo">○</span>' : '<span class="mx">×</span>') : '<span class="note" style="margin:0">안 품</span>'}`; }).join(' · ')).join('')}</li>`; }).join('') : '';
   const list = all.filter(q => !f || (f.includes('/') ? bkey(q) === f : q.cat === f));
-  $('#bklist').innerHTML = list.length ? list.map(q => { const key = bkeyOf(q.id) || [], tries = S.batt.flatMap(a => a.qid === q.id ? a.hist || [] : []), ok = tries.filter(h => bAllOk(vkeyOf(q.id, h.v), h.ans)).length;
+  $('#bklist').innerHTML = list.length ? list.map(q => { const key = bkeyOf(q.id) || [], tries = S.batt.flatMap(a => a.qid === q.id ? a.hist || [] : []), ok = tries.filter(h => bAllOk(hKey(q.id, h), h.ans)).length;
     return `<li><div class="bkit">${q.hasImg ? bImgTag(q, 'bthumb') : ''}<div class="bb"><div class="ah"><span class="src">${esc(q.cat)} · ${esc(q.sub)}</span><span class="sp"><button class="mini" data-bact="edit" data-id="${esc(q.id)}"${S.bedit === q.id ? ' aria-pressed="true"' : ''}>${S.bedit === q.id ? '수정 중' : '수정'}</button> <button class="mini danger" data-act="bdel" data-id="${esc(q.id)}">삭제</button></span></div>
     ${q.text ? `<p class="qt" style="margin:4px 0">${esc(bText(q))}</p>` : ''}<p class="meta">정답: ${(q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)} <b>${esc(key[j] ?? '')}</b>`).join(' · ')}</p>
-    <p class="meta">${tries.length ? `푼 횟수 ${tries.length}번 · 정답률 ${Math.round(ok / tries.length * 100)}%` : '아직 아무도 안 풀었어요'}</p>${canVary(q) ? varyHTML(q) : ''}</div></div></li>`; }).join('') : `<p class="empty">${S.bank.length ? '이 분류에는 문제가 없어요.' : '아직 넣은 문제가 없어요. 위에서 첫 문제를 넣어 보세요.'}</p>`;
+    <p class="meta">${tries.length ? `푼 횟수 ${tries.length}번 · 정답률 ${Math.round(ok / tries.length * 100)}%` : '아직 아무도 안 풀었어요'}</p>${varyHTML(q)}</div></div></li>`; }).join('') : `<p class="empty">${S.bank.length ? '이 분류에는 문제가 없어요.' : '아직 넣은 문제가 없어요. 위에서 첫 문제를 넣어 보세요.'}</p>`;
 }
 /* 선생님이 확인할 수 있게, 숫자를 바꾼 문제 두 개를 정답과 함께 보여 줘요. */
-const varyHTML = q => `<details class="vx"><summary>맞힌 학생에게는 숫자를 바꿔서 내요 · 예시 보기</summary>${[1, 2].map(n => { const v = seedOf(q.id + '|' + n), x = vqOf(q, v), key = vkeyOf(q.id, v);
-  return `<p class="qt" style="margin:8px 0 4px">${esc(noTag(x.text))}</p><p class="meta">정답: ${(q.labels || ['']).map((l, j) => `${ansLabel(l, j) ? esc(ansLabel(l, j)) + ' ' : ''}<b>${esc(bShow(x, String(key[j]).split(',')[0]))}</b>`).join(' · ')}</p>`; }).join('')}</details>`;
+function varyHTML(q) {
+  if (tfOf(q) || !bkeyOf(q.id)) return '';
+  const ex = [1, 2].map(n => makeV(q, seedOf(q.id + '|' + n))).filter(Boolean);
+  if (!ex.length) return `<p class="meta">${q.nov ? '숫자 바꿔 내기를 꺼 둔 문제예요' : '숫자가 바뀌지 않는 문제예요'}</p>`;
+  return `<details class="vx"><summary>${VARY_AFTER}번 맞힌 학생에게는 숫자를 바꿔서 내요 · 예시 보기</summary>${ex.map(x => `<p class="qt" style="margin:8px 0 4px">${esc(noTag(x.text))}</p><p class="meta">정답: ${(q.labels || ['']).map((l, j) => `${ansLabel(l, j) ? esc(ansLabel(l, j)) + ' ' : ''}<b>${esc(bShow(withV(q, x), String(x.ans[j]).split(',')[0]))}</b>`).join(' · ')}</p>`).join('')}</details>`;
+}
 const calDays = () => { const a = shift(S.cm + '-01', -pd(S.cm + '-01').getDay()), last = new Date(+S.cm.slice(0, 4), +S.cm.slice(5), 0), n = Math.ceil((pd(S.cm + '-01').getDay() + last.getDate()) / 7) * 7; return Array.from({ length: n }, (_, i) => shift(a, i)); };
 function dayMap(a, b) { const m = {}; for (const r of byName()) for (const l of lessonsSpan(r, a, b)) (m[l.d] = m[l.d] || []).push({ ...l, rid: r.id, name: r.name }); for (const k in m) m[k].sort((x, y) => String(x.s).localeCompare(String(y.s))); return m; }
 function calHTML() {
@@ -1078,7 +1084,7 @@ lkd.addEventListener('change', e => {
 function solvedOn(rid, day) {
   const out = [];
   for (const a of S.batt) { const q = a.rid === rid && S.bank.find(x => x.id === a.qid), key = q && bkeyOf(q.id); if (!key) continue;
-    for (const h of a.hist || []) if (h.at && ymd(new Date(h.at)) === day) out.push({ q, h, ok: bAllOk(vkeyOf(q.id, h.v), h.ans) }); }
+    for (const h of a.hist || []) if (h.at && ymd(new Date(h.at)) === day) out.push({ q, h, ok: bAllOk(hKey(q.id, h), h.ans) }); }
   return out.sort((x, y) => x.h.at - y.h.at);
 }
 /* 현황에서 퀴즈 칸을 누르면 학생이 제출한 뒤 보는 화면 그대로 보여 줘요(보기만 하고 고칠 수 없어요). */
@@ -1343,7 +1349,7 @@ document.addEventListener('click', async e => {
     const A = S.bans[id] || [], labels = q.labels || [''], left = labels.filter((_, j) => !String(A[j] || '').trim()).length;
     const d = allSets().find(x => x.id === t.dataset.set); if (!d) return;
     arm(t, async () => { const rid = S.profile.rid, day = d.day, set = setKey(d), cur = attOf(rid, id), v = nextV(q, rid, d); if (v === null) return;
-      const hist = [...(cur?.hist || []).filter(h => !(h.day === day && (h.set || '') === set)), { day, ...(set ? { set } : {}), ...(v ? { v } : {}), ans: labels.map((_, j) => String(A[j] || '').trim().slice(0, 100)), at: Date.now() }].slice(-30);
+      const hist = [...(cur?.hist || []).filter(h => !(h.day === day && (h.set || '') === set)), { day, ...(set ? { set } : {}), ...(v ? { v: v.v, vt: v.text, va: v.ans } : {}), ans: labels.map((_, j) => String(A[j] || '').trim().slice(0, 100)), at: Date.now() }].slice(-30);
       if (await save(() => setDoc(doc(db, 'battempts', rid + '_' + id), { rid, qid: id, hist }), t)) { delete S.bkeys[id]; delete S.bans[id]; refresh(); } },
       left ? (tfOf(q) ? `안 고른 보기가 ${left}개 있어요. 그래도 제출하려면 한 번 더` : `빈칸 ${left}개가 비었어요. 그래도 제출하려면 한 번 더`) : '한 번 더 누르면 제출');
   }
@@ -1453,12 +1459,12 @@ document.addEventListener('submit', async e => {
     if (!S.bdraft.img && !keep && !text) { fm.textContent = '문제 그림이나 문제 글을 넣어 주세요.'; return; }
     if (bl.some(b => !b.a.trim())) { fm.textContent = '모든 빈칸의 정답을 적어 주세요.'; return; }
     const id = old ? old.id : uid('b'), b = writeBatch(db), img = S.bdraft.img;
-    b.set(doc(db, 'bank', id), { cat, sub, text: text.slice(0, 600), labels: bl.map(x => x.l.trim().slice(0, 20)), hasImg: !!img || keep, at: old ? old.at || Date.now() : Date.now(), ...(old ? { edited: Date.now() } : {}) });
+    b.set(doc(db, 'bank', id), { cat, sub, text: text.slice(0, 600), labels: bl.map(x => x.l.trim().slice(0, 20)), hasImg: !!img || keep, at: old ? old.at || Date.now() : Date.now(), ...(old ? { edited: Date.now() } : {}), ...($('#bvary').checked ? {} : { nov: true }) });
     b.set(doc(db, 'bankKeys', id), { ans: bl.map(x => x.a.trim().slice(0, 100)) });
     if (img) b.set(doc(db, 'bankImg', id), { data: img });
     else if (old?.hasImg && !keep) b.delete(doc(db, 'bankImg', id));
     if (old) { if (await save(() => b.commit(), btn)) { if (img) S.bimg[id] = img; else if (!keep) delete S.bimg[id]; bankForm(null); bankRefresh(); $('#bmsg').textContent = `${cat} · ${sub} 문제를 고쳤어요.`; } return; }
-    if (await save(() => b.commit(), btn)) { if (img) S.bimg[id] = img; S.bdraft.img = ''; $('#bprev').innerHTML = ''; $('#bimgin').value = ''; $('#btext').value = ''; renderBlanks([{ l: '', a: '' }]); fm.textContent = `${cat} · ${sub} 문제를 저장했어요.`; }
+    if (await save(() => b.commit(), btn)) { if (img) S.bimg[id] = img; S.bdraft.img = ''; $('#bprev').innerHTML = ''; $('#bimgin').value = ''; $('#btext').value = ''; $('#bvary').checked = true; renderBlanks([{ l: '', a: '' }]); fm.textContent = `${cat} · ${sub} 문제를 저장했어요.`; }
   } else if (f.id === 'mdf') {
     const fm = $('#mdmsg'), text = $('#mdt').value.trim(), url = mediaUrl($('#mdu').value), note = $('#mdn').value.trim(), old = S.medit ? S.media.find(x => x.id === S.medit) : null;
     if (S.medit && !old) { mediaForm(null); mediaRefresh(); $('#mdmsg').textContent = '이 자료는 이미 삭제됐어요.'; return; }
