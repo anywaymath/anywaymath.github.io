@@ -96,7 +96,7 @@ const GEN = {
 const PR = [[1, 3], [2, 3], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [4, 5]];
 
 export const VARIANT_IDS = Object.keys(GEN);
-export const hasVariant = id => Object.hasOwn(GEN, id);
+export const hasVariant = id => Object.prototype.hasOwnProperty.call(GEN, id);
 /* { text, ans } 또는 null */
 export function variantOf(id, v) {
   if (!hasVariant(id) || !Number.isInteger(v) || v < 1) return null;
