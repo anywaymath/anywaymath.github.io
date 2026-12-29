@@ -2,6 +2,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { hasVariant, variantOf, seedOf } from './variants.js';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -22,6 +23,8 @@ document.title = NAME; $('#appname').textContent = NAME; $('#today').textContent
 
 /* ---------- 추가 스타일 (메모·퀴즈) ---------- */
 document.head.insertAdjacentHTML('beforeend', `<style>
+.vx .qt{white-space:pre-wrap}
+.vx summary{font-size:13px;color:var(--blue);cursor:pointer;margin:6px 0 0}
 .nt,.rp{margin:6px 0 0;font-size:14px;white-space:pre-wrap;color:var(--ink);text-decoration:none!important}
 .nt b,.rp b{font-size:12px;margin-right:6px;color:var(--mute);text-decoration:none}
 .rp{background:light-dark(#eef1ff,#1e2550);border-radius:8px;padding:6px 10px}
@@ -416,7 +419,7 @@ const qday = () => ymd(new Date(Date.now() - 9 * 3600e3));
 const bkey = q => q.cat + '/' + q.sub;
 const attOf = (rid, qid) => S.batt.find(a => a.id === rid + '_' + qid);
 const norm = s => String(s ?? '').replace(/\s+/g, '').toLowerCase();
-/* 숫자 계산식의 값: 3! · 3^5 · 3⁵ · 2×3 · 1/2 · 0.5 · 2√3 · 5C2 · 5P2 · 3H2 · 3Π5 등. 문자가 섞였거나 뜻이 애매하면 null(글자 그대로만 비교). */
+/* 숫자 계산식의 값: 3! · 3^5 · 3⁵ · 2×3 · 1/2 · 0.5 · 2√3 · 5C2 · ₅C₂ · _5C_2 · 5P2 · 3H2 · 3Π5 등. 문자가 섞였거나 뜻이 애매하면 null(글자 그대로만 비교). */
 const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾', SUB = '₀₁₂₃₄₅₆₇₈₉';
 const fact = n => { if (!Number.isInteger(n) || n < 0 || n > 170) throw 0; let v = 1; for (let i = 2; i <= n; i++) v *= i; return v; };
 const perm = (n, r) => { if (![n, r].every(x => Number.isInteger(x) && x >= 0 && x <= 1000)) throw 0; let v = 1; for (let i = 0; i < r; i++) v *= n - i; return v; };
@@ -424,7 +427,7 @@ const comb = (n, r) => Math.round(perm(n, r) / fact(r));
 function calc(src) {
   const raw = String(src ?? '').replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).trim();
   if (!raw || raw.length > 100 || /[\d.]\s+[\d.]/.test(raw)) return null; // '3 1/2'처럼 숫자를 띄어 쓴 답은 애매해요
-  const s = raw.replace(/\s+/g, '').replace(/[₀-₉]/g, c => SUB.indexOf(c)).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾]+/g, m => `^(${[...m].map(c => '0123456789+-()'[SUP.indexOf(c)]).join('')})`)
+  const s = raw.replace(/\s+/g, '').replace(/(^|[^\d₀-₉)])_(?=[\d₀-₉(])/g, '$1').replace(/([\d₀-₉)])_(?=[cphCPHΠ])/g, '$1').replace(/[₀-₉]/g, c => SUB.indexOf(c)).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾]+/g, m => `^(${[...m].map(c => '0123456789+-()'[SUP.indexOf(c)]).join('')})`)
     .replace(/([\d)!])[xX](?=[\d(])/g, '$1*').replace(/[×∙·⋅]/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/[cph]/g, c => c.toUpperCase());
   let i = 0;
   const eat = c => s[i] === c && ++i > 0;
@@ -464,6 +467,25 @@ async function loadBKey(id) { if (S.bkeys[id] !== undefined) return; S.bkeys[id]
 async function loadBImg(id) { if (S.bimg[id] !== undefined) return; S.bimg[id] = 'loading'; try { const x = await getDoc(doc(db, 'bankImg', id)); S.bimg[id] = x.exists() ? safeImg(x.data().data) || 'gone' : 'gone'; } catch { S.bimg[id] = 'gone'; } refresh(); }
 const bImgTag = (q, cls = 'bimg') => { if (!q.hasImg) return ''; const d = S.bimg[q.id]; if (d === undefined) loadBImg(q.id); return d && d !== 'loading' && d !== 'gone' ? `<img class="${cls}" src="${d}" alt="문제 그림">` : `<p class="note">${d === 'gone' ? '그림이 없어요' : '그림 불러오는 중…'}</p>`; };
 const bkeyOf = id => Array.isArray(S.bkeys[id]) ? S.bkeys[id] : null;
+/* 숫자 바꿔 내기(variants.js): 한 번이라도 맞힌 교재 빈칸 문제는 다음부터 숫자를 바꿔서 내요.
+   바꿔 낸 번호는 제출할 때 hist의 v에 남겨서, 나중에도 학생이 푼 숫자 그대로 보여 주고 채점해요.
+   선생님이 고친 문제는 바꾸지 않아요(고친 내용과 어긋날 수 있어요). */
+const canVary = q => !q.edited && !q.hasImg && hasVariant(q.id);
+const vqOf = (q, v) => { const x = v ? variantOf(q.id, v) : null; return x ? { ...q, text: x.text } : q; };
+const vkeyOf = (id, v) => v ? variantOf(id, v)?.ans || null : bkeyOf(id);
+/* 이 묶음에서 낼 번호: 0은 원래 문제, null은 전에 맞혔는지 확인하는 중 */
+function nextV(q, rid, d) {
+  const prev = (attOf(rid, q.id)?.hist || []).filter(h => !(h.day === d.day && (h.set || '') === setKey(d)));
+  if (!prev.length || !canVary(q)) return 0;
+  if (!prev.some(h => h.v && bAllOk(vkeyOf(q.id, h.v), h.ans))) {
+    const key = bkeyOf(q.id);
+    if (!key) { if (S.bkeys[q.id] === 'none') return 0; loadBKey(q.id); return null; }
+    if (!prev.some(h => !h.v && bAllOk(key, h.ans))) return 0;
+  }
+  const stem = n => vqOf(q, n).text.split('\n')[0], seen = new Set(prev.map(h => stem(h.v))); let v = seedOf(`${rid}|${q.id}|${d.day}|${setKey(d)}`);
+  for (let i = 0; i < 60 && seen.has(stem(v)); i++) v++; // 보기 순서만 바뀐 문제가 아니라 숫자가 다른 문제로
+  return v;
+}
 /* 범위를 안 골랐거나, 고른 범위에 문제가 하나도 없으면(예: 문제은행 분류가 바뀜) 문제은행 전체에서 출제 */
 const rangePool = r => { const range = new Set(r?.range || []); return S.bank.filter(q => range.has(bkey(q))); };
 /* 학생별 아침 자동 출제 문제 수 (선생님이 정함, 기본 2개) */
@@ -489,7 +511,7 @@ async function pickQs(rid, r, n, day, skip) {
   const pri = [], later = [], recent = [];
   for (const q of pool) { const h = attOf(rid, q.id)?.hist || [], last = h[h.length - 1];
     if (!last) { pri.push(q); continue; }
-    if (!bAllOk(bkeyOf(q.id), last.ans)) pri.push(q); else if ((pd(day) - pd(last.day)) / 864e5 > 4) later.push(q); else recent.push(q); }
+    if (!bAllOk(vkeyOf(q.id, last.v), last.ans)) pri.push(q); else if ((pd(day) - pd(last.day)) / 864e5 > 4) later.push(q); else recent.push(q); }
   // 문제가 모자라면 최근에 맞힌 문제로라도 채워요
   return [...shuffle(pri), ...shuffle(later), ...shuffle(recent)].slice(0, n).map(q => q.id);
 }
@@ -521,14 +543,16 @@ async function pushNow(btn) {
     m.textContent = (sent.length ? `${sent.join(', ')}에게 ${n}문제씩 냈어요.` : '') + (none.length ? ` ${none.join(', ')}: 낼 문제가 없어요.` : '');
   } catch (e) { m.textContent = ''; fail(e); } finally { btn.disabled = false; }
 }
-function bqHTML(q, rid, d, mode, i) {
-  const done = hOf(rid, q.id, d), labels = q.labels || [''], sk = ` data-set="${esc(d.id)}"`;
+function bqHTML(q0, rid, d, mode, i) {
+  const done = hOf(rid, q0.id, d), nv = done ? done.v || 0 : nextV(q0, rid, d);
+  if (nv === null) return `<div class="qq"><h3>${i + 1}번</h3><p class="note">문제 불러오는 중…</p></div>`;
+  const q = vqOf(q0, nv), labels = q.labels || [''], sk = ` data-set="${esc(d.id)}"`;
   let body;
   const mc = mcOf(q), tf = tfOf(q);
-  if (done && tf) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
+  if (done && tf) { const key = vkeyOf(q.id, nv); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
     body = `${key ? `<p class="bres"><span class="${all ? 'mo' : 'mx'}">${all ? '○ 다 맞았어요!' : '× 틀린 보기가 있어요'}</span></p>` : ''}${tf.items.map((it, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
       return `<div class="tfi"><p class="tft">${esc(it.c)}. ${esc(it.t)}</p><p class="tfr">내 답 <b>${esc(done.ans?.[j] || '(안 고름)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(String(key[j]).split(',')[0])}</b>`) : ''}</p></div>`; }).join('')}`; }
-  else if (done) { const key = bkeyOf(q.id); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
+  else if (done) { const key = vkeyOf(q.id, nv); if (!key) loadBKey(q.id); const all = key && bAllOk(key, done.ans);
     body = `<p class="bres">${key ? `<span class="${all ? 'mo' : 'mx'}">${all ? (mc ? '○ 맞았어요!' : '○ 다 맞았어요!') : (mc ? '× 틀렸어요' : '× 틀린 빈칸이 있어요')}</span><br>` : ''}${labels.map((l, j) => { const ok = key && blankOk(key[j], done.ans?.[j]);
       return `${esc(ansLabel(l, j) || '내 답')}: <b>${esc(done.ans?.[j] ? bShow(q, done.ans[j]) : '(안 씀)')}</b> ${key ? (ok ? '<span class="mo">○</span>' : `<span class="mx">×</span> 정답 <b>${esc(bShow(q, String(key[j]).split(',')[0]))}</b>`) : ''}`; }).join('<br>')}</p>`; }
   else if (mode === 'student' && tf) { const A = S.bans[q.id] || [];
@@ -555,7 +579,7 @@ const dailyLeft = rid => openSets(rid).reduce((n, d) => n + setLeft(rid, d), 0);
 function wrongItems(rid) {
   const out = [];
   for (const a of S.batt.filter(x => x.rid === rid)) { const q = S.bank.find(b => b.id === a.qid), last = a.hist?.[a.hist.length - 1]; if (!q || !last) continue;
-    const key = bkeyOf(q.id); if (!key) { loadBKey(q.id); continue; } if (!bAllOk(key, last.ans)) out.push({ k: 'b:' + q.id, q, last, key, at: last.at }); }
+    const key = vkeyOf(q.id, last.v); if (!key) { loadBKey(q.id); continue; } if (!bAllOk(key, last.ans)) out.push({ k: 'b:' + q.id, q: vqOf(q, last.v), last, key, at: last.at }); }
   return out;
 }
 function wnCount(rid) { const wn = wnOf(rid); return wrongItems(rid).filter(w => !wn[w.k]?.ok).length + wnxOf(rid).filter(x => !x.ok).length; }
@@ -794,13 +818,16 @@ function bankRefresh() {
   $('#bkres').innerHTML = S.roster.length ? byName().map(r => { const sets = openSets(r.id);
     if (!sets.length) return `<li><b>${esc(r.name)}</b> <span class="note" style="margin:0">${!poolFor(r).length ? '문제은행이 비어 있어요' : autoOn(r) ? '아직 오늘 문제를 안 열었어요' : '오늘 나간 문제가 없어요 (아침 자동 출제 꺼짐)'}</span></li>`;
     return `<li><b>${esc(r.name)}</b>${sets.map(d => `<br><span class="note" style="margin:0">${setTitle(d)}</span> ` + (d.qids || []).map(id => { const q = S.bank.find(x => x.id === id), h = hOf(r.id, id, d); if (!q) return '삭제된 문제';
-      return `${esc(q.sub)} ${h ? (bAllOk(bkeyOf(id), h.ans) ? '<span class="mo">○</span>' : '<span class="mx">×</span>') : '<span class="note" style="margin:0">안 품</span>'}`; }).join(' · ')).join('')}</li>`; }).join('') : '';
+      return `${esc(q.sub)} ${h ? (bAllOk(vkeyOf(id, h.v), h.ans) ? '<span class="mo">○</span>' : '<span class="mx">×</span>') : '<span class="note" style="margin:0">안 품</span>'}`; }).join(' · ')).join('')}</li>`; }).join('') : '';
   const list = all.filter(q => !f || (f.includes('/') ? bkey(q) === f : q.cat === f));
-  $('#bklist').innerHTML = list.length ? list.map(q => { const key = bkeyOf(q.id) || [], tries = S.batt.flatMap(a => a.qid === q.id ? a.hist || [] : []), ok = tries.filter(h => bAllOk(key, h.ans)).length;
+  $('#bklist').innerHTML = list.length ? list.map(q => { const key = bkeyOf(q.id) || [], tries = S.batt.flatMap(a => a.qid === q.id ? a.hist || [] : []), ok = tries.filter(h => bAllOk(vkeyOf(q.id, h.v), h.ans)).length;
     return `<li><div class="bkit">${q.hasImg ? bImgTag(q, 'bthumb') : ''}<div class="bb"><div class="ah"><span class="src">${esc(q.cat)} · ${esc(q.sub)}</span><span class="sp"><button class="mini" data-bact="edit" data-id="${esc(q.id)}"${S.bedit === q.id ? ' aria-pressed="true"' : ''}>${S.bedit === q.id ? '수정 중' : '수정'}</button> <button class="mini danger" data-act="bdel" data-id="${esc(q.id)}">삭제</button></span></div>
     ${q.text ? `<p class="qt" style="margin:4px 0">${esc(bText(q))}</p>` : ''}<p class="meta">정답: ${(q.labels || ['']).map((l, j) => `${esc(l || `빈칸 ${j + 1}`)} <b>${esc(key[j] ?? '')}</b>`).join(' · ')}</p>
-    <p class="meta">${tries.length ? `푼 횟수 ${tries.length}번 · 정답률 ${Math.round(ok / tries.length * 100)}%` : '아직 아무도 안 풀었어요'}</p></div></div></li>`; }).join('') : `<p class="empty">${S.bank.length ? '이 분류에는 문제가 없어요.' : '아직 넣은 문제가 없어요. 위에서 첫 문제를 넣어 보세요.'}</p>`;
+    <p class="meta">${tries.length ? `푼 횟수 ${tries.length}번 · 정답률 ${Math.round(ok / tries.length * 100)}%` : '아직 아무도 안 풀었어요'}</p>${canVary(q) ? varyHTML(q) : ''}</div></div></li>`; }).join('') : `<p class="empty">${S.bank.length ? '이 분류에는 문제가 없어요.' : '아직 넣은 문제가 없어요. 위에서 첫 문제를 넣어 보세요.'}</p>`;
 }
+/* 선생님이 확인할 수 있게, 숫자를 바꾼 문제 두 개를 정답과 함께 보여 줘요. */
+const varyHTML = q => `<details class="vx"><summary>맞힌 학생에게는 숫자를 바꿔서 내요 · 예시 보기</summary>${[1, 2].map(n => { const v = seedOf(q.id + '|' + n), x = vqOf(q, v), key = vkeyOf(q.id, v);
+  return `<p class="qt" style="margin:8px 0 4px">${esc(noTag(x.text))}</p><p class="meta">정답: ${(q.labels || ['']).map((l, j) => `${ansLabel(l, j) ? esc(ansLabel(l, j)) + ' ' : ''}<b>${esc(bShow(x, String(key[j]).split(',')[0]))}</b>`).join(' · ')}</p>`; }).join('')}</details>`;
 const calDays = () => { const a = shift(S.cm + '-01', -pd(S.cm + '-01').getDay()), last = new Date(+S.cm.slice(0, 4), +S.cm.slice(5), 0), n = Math.ceil((pd(S.cm + '-01').getDay() + last.getDate()) / 7) * 7; return Array.from({ length: n }, (_, i) => shift(a, i)); };
 function dayMap(a, b) { const m = {}; for (const r of byName()) for (const l of lessonsSpan(r, a, b)) (m[l.d] = m[l.d] || []).push({ ...l, rid: r.id, name: r.name }); for (const k in m) m[k].sort((x, y) => String(x.s).localeCompare(String(y.s))); return m; }
 function calHTML() {
@@ -1051,7 +1078,7 @@ lkd.addEventListener('change', e => {
 function solvedOn(rid, day) {
   const out = [];
   for (const a of S.batt) { const q = a.rid === rid && S.bank.find(x => x.id === a.qid), key = q && bkeyOf(q.id); if (!key) continue;
-    for (const h of a.hist || []) if (h.at && ymd(new Date(h.at)) === day) out.push({ q, h, ok: bAllOk(key, h.ans) }); }
+    for (const h of a.hist || []) if (h.at && ymd(new Date(h.at)) === day) out.push({ q, h, ok: bAllOk(vkeyOf(q.id, h.v), h.ans) }); }
   return out.sort((x, y) => x.h.at - y.h.at);
 }
 /* 현황에서 퀴즈 칸을 누르면 학생이 제출한 뒤 보는 화면 그대로 보여 줘요(보기만 하고 고칠 수 없어요). */
@@ -1198,6 +1225,7 @@ async function upPhotos(inp) {
 }
 /* 선생님이 로그인하면 bank-data.json대로 문제은행을 맞춰요. 진행 상황과 실패 안내는 문제은행 탭의 문제 목록 옆에 보여요.
    - resetBefore 이전에 만든 문제와, 파일에 없는 교재 문제(t_/u_/v_)는 지워요. 그 뒤에 선생님이 직접 만든 문제는 남겨요.
+   - 파일에서 rev(고친 번호)가 올라간 문제는 id와 풀이 기록을 그대로 두고 내용만 고쳐요. 선생님이 직접 수정한 문제는 건드리지 않아요.
    - 파일의 문제 중 아직 없는 것만 넣어요(선생님이 삭제한 문제는 다시 넣지 않아요). 여러 번 실행해도 결과가 같아요. */
 async function importBank() {
   const m = { set textContent(v) { S.bimsg = v; const el = $('#bimsg'); if (el) el.textContent = v; } };
@@ -1212,12 +1240,13 @@ async function importBank() {
       await b.commit(); m.textContent = `예전 문제 ${Math.min(i + 150, gone.length)} / ${gone.length}개 지우는 중…`;
     }
     const goneSet = new Set(gone), have = new Set(S.bankAll.map(q => q.id).filter(id => !goneSet.has(id)));
-    const todo = qs.filter(q => !have.has(q.id));
+    const old = new Map(S.bankAll.map(q => [q.id, q])), fix = q => { const o = old.get(q.id); return !!o && !o.del && !o.edited && (+q.rev || 0) > (+o.rev || 0); };
+    const todo = qs.filter(q => !have.has(q.id) || fix(q));
     let done = 0; const base = Date.now();
     for (let i = 0; i < todo.length; i += 200) {
       const b = writeBatch(db);
       todo.slice(i, i + 200).forEach((q, k) => {
-        b.set(doc(db, 'bank', q.id), { cat: q.cat, sub: q.sub, text: String(q.text).slice(0, 600), labels: (q.labels || ['정답']).map(x => String(x).slice(0, 20)), hasImg: false, at: base - (i + k) });
+        b.set(doc(db, 'bank', q.id), { cat: q.cat, sub: q.sub, text: String(q.text).slice(0, 600), labels: (q.labels || ['정답']).map(x => String(x).slice(0, 20)), hasImg: false, at: old.get(q.id)?.at || base - (i + k), ...(q.rev ? { rev: q.rev } : {}) });
         b.set(doc(db, 'bankKeys', q.id), { ans: q.ans.map(x => String(x).slice(0, 100)) });
       });
       await b.commit(); done += Math.min(200, todo.length - i); m.textContent = `${done} / ${todo.length}문제 넣는 중…`;
@@ -1313,8 +1342,8 @@ document.addEventListener('click', async e => {
     const q = S.bank.find(x => x.id === id); if (!q || !S.profile) return;
     const A = S.bans[id] || [], labels = q.labels || [''], left = labels.filter((_, j) => !String(A[j] || '').trim()).length;
     const d = allSets().find(x => x.id === t.dataset.set); if (!d) return;
-    arm(t, async () => { const rid = S.profile.rid, day = d.day, set = setKey(d), cur = attOf(rid, id);
-      const hist = [...(cur?.hist || []).filter(h => !(h.day === day && (h.set || '') === set)), { day, ...(set ? { set } : {}), ans: labels.map((_, j) => String(A[j] || '').trim().slice(0, 100)), at: Date.now() }].slice(-30);
+    arm(t, async () => { const rid = S.profile.rid, day = d.day, set = setKey(d), cur = attOf(rid, id), v = nextV(q, rid, d); if (v === null) return;
+      const hist = [...(cur?.hist || []).filter(h => !(h.day === day && (h.set || '') === set)), { day, ...(set ? { set } : {}), ...(v ? { v } : {}), ans: labels.map((_, j) => String(A[j] || '').trim().slice(0, 100)), at: Date.now() }].slice(-30);
       if (await save(() => setDoc(doc(db, 'battempts', rid + '_' + id), { rid, qid: id, hist }), t)) { delete S.bkeys[id]; delete S.bans[id]; refresh(); } },
       left ? (tfOf(q) ? `안 고른 보기가 ${left}개 있어요. 그래도 제출하려면 한 번 더` : `빈칸 ${left}개가 비었어요. 그래도 제출하려면 한 번 더`) : '한 번 더 누르면 제출');
   }
