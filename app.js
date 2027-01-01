@@ -162,6 +162,7 @@ button.stat{text-align:left;font-weight:400}
 #pk1{flex:1 1 100%;display:grid;gap:8px}#pk1:empty{display:none}
 .pk1n{display:flex;align-items:center;gap:10px;color:var(--ink)}.pk1n input{width:6em}
 .pk button small{display:block;font-size:10px}
+#mgt{flex:1 1 100%;min-height:150px;font-size:15px;line-height:1.5;background:var(--card)}
 @media(max-width:600px){.cd{min-height:84px;padding:4px 2px;font-size:12px}.cn{font-size:14px}.cs small{display:block;font-size:10px;line-height:1.1}}
 .bimg{display:block;max-width:100%;max-height:420px;border-radius:8px;border:1px solid var(--line);background:#fff;margin:8px 0}
 .bthumb{width:72px;height:72px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#fff;flex:none}
@@ -839,10 +840,11 @@ function calHTML() {
 function classHTML() {
   if (!S.roster.length) return '<p class="empty">먼저 [학생·학부모] 탭에서 학생을 추가해 주세요.</p>';
   return `${calHTML()}<p class="note">날짜를 누르면 시간표가 열리고, 시간을 누르면 수업을 예약해요. 이름이 흐린 수업은 끝난 수업이에요.</p>
+  <button data-lk="msg">안내 멘트 복사</button>
   <h2>학생별 회차·지난 수업</h2><ul class="adm">${byName().map(r => { const rid = esc(r.id);
     const slots = (r.sched || []).map((x, i) => ({ ...x, i })).filter(x => !(x.end && x.end < today())).sort((a, b) => (a.d + 6) % 7 - (b.d + 6) % 7 || String(a.s).localeCompare(String(b.s)));
     const cs = (r.courses || []).map((c, i) => ({ c, i })).filter(x => !(x.c.end && x.c.end < today())), offs = (r.off || []).filter(d => d >= today()).sort();
-    return `<li data-rid="${rid}"><div class="ah"><b>${esc(r.name)}</b><span class="sp"><button class="mini pri" data-lk="new" data-rid="${rid}">수업 예약</button></span></div>
+    return `<li data-rid="${rid}"><div class="ah"><b>${esc(r.name)}</b><span class="sp"><button class="mini" data-lk="msg" data-rid="${rid}">안내 멘트</button><button class="mini pri" data-lk="new" data-rid="${rid}">수업 예약</button></span></div>
     ${cycleHTML(r)}
     ${perHTML(r)}
     ${slots.length || cs.length ? `<div class="note">매주 계속되는 수업</div><div class="slots">${slots.map(x => `<span class="slot">매주 ${DOW[x.d]} ${esc(x.s)}~${esc(x.e)}<button data-act="cdel" data-id="${rid}" data-i="${x.i}" aria-label="지난 기록까지 삭제">×</button></span>`).join('')}${cs.map(({ c, i }) => { const lb = courseLabel(c, r); return `<span class="slot ${lb.endsWith('끝남') ? 'done' : ''}">${lb}<button data-act="ccdel" data-id="${rid}" data-i="${i}" aria-label="지난 기록까지 삭제">×</button></span>`; }).join('')}</div><p class="note" style="margin:4px 0 0">×는 지난 수업 기록까지 지워요. 앞으로의 수업만 끝내려면 달력에서 그 수업을 눌러 [이후 반복 모두 취소]를 누르세요.</p>` : ''}
@@ -953,6 +955,41 @@ function lkPickCount() {
   $('#pkc').textContent = K.room <= 0 ? '정한 회차만큼 다 넣었어요. 수업을 바꾸거나 취소하려면 달력에서 그 수업을 누르세요.' : `${n}회 골랐어요 · ${left ? `${left}회 더 넣을 수 있어요` : '회차를 다 채웠어요'}`;
   lkd.querySelector('[data-lk=picksave]').hidden = K.room <= 0;
 }
+/* 학생과 수업한 날을 여러 개 골라 학부모님께 보낼 안내 멘트 복사하기 */
+const SURN = '김이박최정강조윤장임한오서신권황안송류유홍전고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국';
+/* 세 글자 이름은 성을 빼고 불러요: 김민준 → 민준 */
+const callName = n => { const t = String(n || '').trim(); return /^[가-힣]{3}$/.test(t) && SURN.includes(t[0]) ? t.slice(1) : t; };
+function lkMsg(rid, o = {}) {
+  const r = S.roster.find(x => x.id === rid), td = today(), have = {};
+  const all = r ? lessonsAll(r, td) : [], c0 = pd(all[all.length - 1]?.d || td), from = o.from || ymd(new Date(c0.getFullYear(), c0.getMonth() - 1, 1));
+  for (const l of all) (have[l.d] = have[l.d] || []).push(l);
+  S.lk = { v: 'msg', rid: r ? rid : '', from, have, sel: new Set((o.sel || []).filter(d => have[d])) };
+  /* 첫 수업 달부터 마지막 수업 달까지만 보여 줘요 */
+  const months = []; for (let c = pd(from); all.length && ymd(c) <= all[all.length - 1].d; c = new Date(c.getFullYear(), c.getMonth() + 1, 1)) if (shift(ymd(c), 31) > all[0].d) months.push(ymd(c));
+  lkd.className = 'lkform';
+  lkd.innerHTML = `<div class="lkh"><b>안내 멘트 복사</b><button class="sp" data-lk="close">닫기</button></div>
+  <div class="lkb pad"><label>학생<select id="mgrid"><option value="">학생을 골라요</option>${byName().map(x => `<option value="${esc(x.id)}"${x.id === rid ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+    ${!r ? '' : !all.length ? '<p class="note">아직 수업한 날이 없어요.</p>' : `<p class="note">멘트에 넣을 수업을 모두 누르세요. 오늘까지의 수업만 고를 수 있어요.</p>
+    ${all[0].d < from ? '<button type="button" data-lk="msgmore">이전 달 더 보기</button>' : ''}
+    ${months.map(m => { const f = pd(m), n = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate();
+      return `<div><b class="pkm">${f.getFullYear()}년 ${f.getMonth() + 1}월</b><div class="pk">${[...DOW].map(w => `<span>${w}</span>`).join('')}${'<i></i>'.repeat(f.getDay())}${Array.from({ length: n }, (_, i) => { const d = shift(m, i), h = have[d];
+        return h ? `<button type="button" data-lk="msgd" data-d="${d}" class="has" aria-pressed="${S.lk.sel.has(d)}" aria-label="${md(d)} 수업">${i + 1}<small>${h.map(l => l.n ? l.n + '회' : '수업').join(',')}</small></button>` : `<button type="button" disabled>${i + 1}</button>`; }).join('')}</div></div>`; }).join('')}`}
+  </div>
+  <div class="lkf"${all.length ? '' : ' hidden'}><p class="note" id="mgc" role="status"></p><textarea id="mgt" aria-label="안내 멘트" hidden></textarea><button class="pri" data-lk="msgcopy">멘트 복사</button></div>`;
+  lkOpen(); lkMsgText();
+}
+function lkMsgText() {
+  const K = S.lk, r = S.roster.find(x => x.id === K.rid); if (!r) return;
+  const ds = [...K.sel].sort(), cnt = ds.reduce((a, d) => a + K.have[d].length, 0), nm = callName(r.name), sl = d => { const x = pd(d); return `${x.getMonth() + 1}/${x.getDate()}`; }, f = pd(ds[0] || today());
+  $('#mgc').textContent = cnt ? `${cnt}회 골랐어요 · 아래 글은 고쳐서 복사할 수 있어요.` : '수업을 누르면 여기에 멘트가 만들어져요.';
+  $('#mgt').hidden = !cnt; lkd.querySelector('[data-lk=msgcopy]').disabled = !cnt;
+  $('#mgt').value = !cnt ? '' : `안녕하세요~! ${nm} 어머님!\n\n다름이 아니라 ${nm} 지난 차수를 모두 진행해서 점검차 연락드렸습니다.\n\n지난 차수는 ${f.getMonth() + 1}월 ${f.getDate()}일을 1회로 ${ds.map(d => sl(d) + (K.have[d].length > 1 ? `(${K.have[d].length}회)` : '')).join(', ')}까지 총 ${cnt}회 진행했습니다.`;
+}
+async function lkMsgCopy(t) {
+  const el = $('#mgt');
+  try { await navigator.clipboard.writeText(el.value); t.textContent = '복사했어요'; } catch { el.focus(); el.select(); t.textContent = '복사가 막혔어요. 글을 길게 눌러 복사해 주세요'; }
+  setTimeout(() => { if (t.isConnected) t.textContent = '멘트 복사'; }, 2500);
+}
 /* 고른 수업을 1회차로 정하고, 총 몇 회차인지 적기 */
 function lkOneAsk(d) {
   const K = S.lk, L = K.have[d] || [], on = lkd.querySelector(`[data-lk=p1][data-d="${d}"]`), was = on?.getAttribute('aria-pressed') === 'true', p = (S.roster.find(x => x.id === K.rid)?.per || []).find(x => x.id === K.id);
@@ -1055,6 +1092,10 @@ document.addEventListener('click', e => {
   else if (k === 'new') lkForm({ d: x.d || today(), s: x.s, rid: x.rid || '' });
   else if (k === 'edit') lkForm({ rid: x.rid, d: x.d, src: x.src, ref: x.ref });
   else if (k === 'dow') { const n = +x.n; S.lk.days.has(n) ? S.lk.days.delete(n) : S.lk.days.add(n); t.setAttribute('aria-pressed', S.lk.days.has(n)); lkPreview(); }
+  else if (k === 'msg') lkMsg(x.rid || '');
+  else if (k === 'msgd') { const Q = S.lk.sel; Q.has(x.d) ? Q.delete(x.d) : Q.add(x.d); t.setAttribute('aria-pressed', Q.has(x.d)); lkMsgText(); }
+  else if (k === 'msgmore') { const c = pd(S.lk.from); lkMsg(S.lk.rid, { sel: [...S.lk.sel], from: ymd(new Date(c.getFullYear(), c.getMonth() - 1, 1)) }); }
+  else if (k === 'msgcopy') lkMsgCopy(t);
   else if (k === 'per') lkPer(x.rid);
   else if (k === 'persave') lkPerSave(t);
   else if (k === 'perdel') arm(t, async () => { const K = S.lk, r = S.roster.find(y => y.id === K.rid); if (r && await save(() => updateDoc(doc(db, 'roster', r.id), { per: (r.per || []).filter(p => p.id !== K.id) }), t)) lkd.close(); }, '한 번 더 누르면 삭제 (수업은 남아요)');
@@ -1070,6 +1111,7 @@ document.addEventListener('click', e => {
   else if (k === 'cancelall') arm(t, () => lkCancel(t, true), '한 번 더 누르면 모두 취소');
 });
 lkd.addEventListener('change', e => {
+  if (e.target.id === 'mgrid') { lkMsg(e.target.value); return; }
   if (e.target.id === 'lkrid') { const r = S.roster.find(x => x.id === e.target.value); if (r) { const D = String(durOf(r)), el = $('#lkdur'); if (![...el.options].some(o => o.value === D)) el.add(new Option(durTxt(+D), D)); el.value = D; } }
   if (e.target.id === 'lkd0' && e.target.value && !S.lk.ed && !$('#lkrep').checked) { S.lk.days = new Set([pd(e.target.value).getDay()]); lkd.querySelectorAll('.dtg').forEach(b => b.setAttribute('aria-pressed', S.lk.days.has(+b.dataset.n))); }
   lkPreview();
